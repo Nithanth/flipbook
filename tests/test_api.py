@@ -75,6 +75,13 @@ def test_samples_strips_heavy_cols(tmp_path):
     assert c.get("/api/runs/ghost/samples").status_code == 404
 
 
+def test_even_divergence_median(tmp_path):
+    store = _store(tmp_path)
+    store.put_divergence("a", "b", [{"row_id": "r1", "sample_idx": 0, "sum_nats": -0.2}])
+    pair, = _client(tmp_path).get("/api/divergence/pairs").json()
+    assert pair["median_nats"] == pytest.approx(-0.5)
+
+
 def test_compare_endpoint(tmp_path):
     _store(tmp_path)
     c = _client(tmp_path)
@@ -183,11 +190,13 @@ def test_divergence_trace(tmp_path, monkeypatch):
         params={"base": "a", "ckpt": "b", "row": "r1", "sample": 1},
     ).json()
     assert t["tokens"] == [{"t": "<5>", "d": -0.5}, {"t": "<7>", "d": -1.0}]
-    # r0:0 has divergence but no token_ids → honest 404, not a stub
-    assert c.get(
+    # Missing IDs preserve the full resolution scores without inventing decoded text.
+    fallback = c.get(
         "/api/divergence/trace",
         params={"base": "a", "ckpt": "b", "row": "r0", "sample": 0},
-    ).status_code == 404
+    ).json()
+    assert fallback["tokens"] == []
+    assert fallback["delta"] == pytest.approx([-0.8])
 
 
 def test_metrics_and_budget(tmp_path):
@@ -221,6 +230,9 @@ def test_studies_union(tmp_path):
     store.put_run({"run_id": "orphan", "study": "no_metrics"})
     c = _client(tmp_path)
     assert set(c.get("/api/studies").json()) == {"s1", "no_metrics"}
+    detail = c.get("/api/studies/s1").json()
+    assert detail["runs"] == []
+    assert detail["metrics"]["loss"] == [{"step": 8, "value": 0.5}]
 
 
 def test_load_env_file(tmp_path, monkeypatch):
@@ -256,7 +268,8 @@ def test_study_charts_baseline_step(tmp_path):
     assert abs(step0["value"] - 0.95) < 0.01
 
 
-def test_study_synthesizes_into_the_evaluator_namespace(tmp_path):
+@pytest.mark.parametrize("logged_steps", [[24], [24, 48, 64]])
+def test_study_synthesizes_into_the_evaluator_namespace(tmp_path, logged_steps):
     # an in-loop evaluator already wrote step 24 under its own prefix; the
     # synthesized points for the other checkpoints must join that series
     from flipbook.synthetic import seed_synthetic
@@ -264,10 +277,13 @@ def test_study_synthesizes_into_the_evaluator_namespace(tmp_path):
     store = Store(tmp_path)
     seed_synthetic(store)
     store.put_training_metrics("synthetic", [
-        {"study": "synthetic", "step": 24, "key": "flipbook/m/pass1", "value": 0.0}])
+        {"study": "synthetic", "step": step, "key": "flipbook/m/pass1", "value": 0.11}
+        for step in logged_steps])
     d = _client(tmp_path).get("/api/studies/synthetic").json()
     assert "eval/pass1" not in d["metrics"]
-    assert {p["step"] for p in d["metrics"]["flipbook/m/pass1"]} == {0, 24, 48, 64}
+    points = d["metrics"]["flipbook/m/pass1"]
+    assert sorted(p["step"] for p in points) == [0, 24, 48, 64]
+    assert all(p["value"] == 0.11 for p in points if p["step"] in logged_steps)
 
 
 def test_study_does_not_chart_step0_twice(tmp_path):
@@ -409,3 +425,23 @@ def test_root_without_gui_build_points_to_build_steps(tmp_path, monkeypatch):
     r = c.get("/")
     assert r.status_code == 200 and "npm run build" in r.text
     assert c.get("/api/studies").status_code == 200
+
+
+def test_demo_trace_matches_baseline_response(tmp_path):
+    from flipbook.synthetic import seed_synthetic
+
+    store = Store(tmp_path)
+    seed_synthetic(store)
+    client = _client(tmp_path)
+    samples = {(r["row_id"], r["sample_idx"]): r
+               for r in store.samples("syn_baseline").to_pylist()}
+    for checkpoint in ("syn_step24", "syn_final"):
+        for row in store.divergence("syn_baseline", checkpoint).to_pylist():
+            sample = samples[row["row_id"], row["sample_idx"]]
+            trace = client.get("/api/divergence/trace", params={
+                "base": "syn_baseline", "ckpt": checkpoint,
+                "row": row["row_id"], "sample": row["sample_idx"],
+            }).json()["tokens"]
+            assert "".join(t["t"] for t in trace) == sample["text"]
+            assert [t["d"] for t in trace] == row["delta"]
+            assert len(trace) == row["n"] == sample["gen_tokens"]

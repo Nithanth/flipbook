@@ -8,6 +8,7 @@ import json
 import time
 from functools import lru_cache
 from pathlib import Path
+from statistics import median
 from typing import Literal
 
 import pyarrow as pa
@@ -23,6 +24,7 @@ from flipbook.graders import strip_control_tokens
 from flipbook.rollouts import rollout_summary, rollout_texts
 from flipbook.stats import compare
 from flipbook.store import Store
+from flipbook.synthetic import demo_tokens
 
 # sample rows carry token_ids/logprobs/messages
 _HEAVY_COLS = {"token_ids", "token_logprobs", "messages"}
@@ -199,7 +201,7 @@ def create_app(store_path: str | Path) -> FastAPI:
                 "base": base,
                 "ckpt": ckpt,
                 "self": base == ckpt,
-                "median_nats": sorted(sums)[len(sums) // 2] if sums else 0.0,
+                "median_nats": median(sums) if sums else 0.0,
                 "max_abs_nats": max((abs(x) for x in sums), default=0.0),
             })
         floor = max((p["max_abs_nats"] for p in out if p["self"]), default=None)
@@ -260,9 +262,6 @@ def create_app(store_path: str | Path) -> FastAPI:
         row: str = Query(...),
         sample: int = Query(...),
     ) -> dict:
-        # pairs each delta with the baseline's token string so the UI can render
-        # the trace as colored text — 404s (not a sparse delta array) when the
-        # store predates token_ids
         if not (store.path / "divergence" / f"{base}__{ckpt}.parquet").exists():
             raise HTTPException(404, f"no divergence for {base} vs {ckpt}")
         drow = next(
@@ -284,22 +283,28 @@ def create_app(store_path: str | Path) -> FastAPI:
             None,
         )
         ids = (srow or {}).get("token_ids")
-        if not ids:
-            raise HTTPException(404, "no baseline token ids for this sample")
         run = next((r for r in _run_list() if r["run_id"] == base), {})
-        model_id = run.get("model_id") or run.get("model")
-        if not model_id:
-            raise HTTPException(404, f"no model recorded on run {base}")
-        try:
-            tok = _tokenizer(model_id)
-        except OSError:
-            raise HTTPException(404, f"no tokenizer available for {model_id}")
-        return {
-            "tokens": [
-                {"t": tok.decode([int(i)]), "d": d}
-                for i, d in zip(ids, drow["delta"])
-            ]
-        }
+        model_id = run.get("base_model") or run.get("model_id") or run.get("model")
+        delta = drow["delta"]
+        if run.get("source") == "synthetic":
+            if run.get("renderer_version") == "synthetic-text-v1":
+                pieces = demo_tokens((srow or {}).get("text") or "")
+                if len(pieces) == len(delta):
+                    return {"tokens": [{"t": t, "d": d} for t, d in zip(pieces, delta)]}
+            reason = "This demo has no aligned token text. Regenerate it with flipbook demo --synthetic."
+        elif not ids or len(ids) != len(delta):
+            reason = "The stored token IDs are missing or do not align with the scores."
+        elif not model_id:
+            reason = "The baseline has no recorded tokenizer model."
+        else:
+            try:
+                tok = _tokenizer(model_id)
+            except OSError:
+                reason = f"The tokenizer for {model_id} is unavailable."
+            else:
+                return {"tokens": [{"t": tok.decode([int(i)]), "d": d}
+                                   for i, d in zip(ids, delta)]}
+        return {"tokens": [], "delta": delta, "reason": reason}
 
     @app.get("/api/effort/runs")
     def effort_runs() -> list[dict]:
@@ -372,10 +377,12 @@ def create_app(store_path: str | Path) -> FastAPI:
             (_norm_run(r) for r in _run_list(name)),
             key=lambda r: r.get("train_step") if r.get("train_step") is not None else -1,
         )
-        if not sruns and not (store.path / "rollouts" / f"{name}.parquet").exists():
+        has_metrics = (store.path / "training_metrics" / f"{name}.parquet").exists()
+        has_rollouts = (store.path / "rollouts" / f"{name}.parquet").exists()
+        if not (sruns or has_metrics or has_rollouts):
             raise HTTPException(404, f"no study {name}")
         metrics: dict[str, list[dict]] = {}
-        if (store.path / "training_metrics" / f"{name}.parquet").exists():
+        if has_metrics:
             for r in _rows(store.training_metrics(name)):
                 metrics.setdefault(r["key"], []).append({"step": r["step"], "value": r["value"]})
         # a checkpoint eval has everything a chart needs in its samples -
@@ -396,14 +403,17 @@ def create_app(store_path: str | Path) -> FastAPI:
             base_pair = None
             for r in sruns:
                 st = r.get("train_step")
-                if (st is None or st in charted or r["run_id"] == base["run_id"]
-                        or r.get("state") == "running"):
+                if st is None or r.get("state") == "running":
+                    continue
+                if st in charted and (has_step0 or base_pair is not None):
                     continue
                 pair = _compare_live(base["run_id"], r["run_id"])
                 if not pair["n_pairs"]:
                     continue
                 if base_pair is None and not has_step0:
                     base_pair = pair
+                if st in charted:
+                    continue
                 stats = {
                     "pass1": pair["acc_b"], "delta_vs_base": pair["delta"],
                     "delta_ci_lo": pair["delta_ci"][0], "delta_ci_hi": pair["delta_ci"][1],
@@ -467,7 +477,7 @@ def create_app(store_path: str | Path) -> FastAPI:
                         effort[run] = sum(gaps) / len(gaps)
         return {"study": name, "runs": json.loads(json.dumps(sruns, default=str)),
                 "metrics": metrics, "effort_gap": effort,
-                "has_rollouts": (store.path / "rollouts" / f"{name}.parquet").exists()}
+                "has_rollouts": has_rollouts}
 
     @app.get("/api/budget/{run_id}")
     def run_budget(run_id: str) -> dict:

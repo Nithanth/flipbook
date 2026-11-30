@@ -1,8 +1,9 @@
+import Investigation from "../Investigation";
 import { useEffect, useState } from "react";
-import { api, type PairReport, type RowDetail, type RowSample, type Run } from "../api";
+import { api, type TokenTrace, type PairReport, type RowDetail, type RowSample, type Run } from "../api";
 import Tip from "../Tip";
 import Md from "../Md";
-import { firstDivPos, Trace } from "../Trace";
+import { firstDivPos, traceTokens, Trace } from "../Trace";
 import { runLabel } from "../runLabel";
 import SyntheticNotice from "../SyntheticNotice";
 import { onRoute } from "../route";
@@ -22,6 +23,7 @@ function writePairHash(a: string, b: string, push: boolean) {
   else q.delete("a");
   if (b) q.set("b", b);
   else q.delete("b");
+  q.delete("investigate");
   q.delete("row"); // a row deep link only names a row of the old pair
   const s = `${q}`;
   const url = `#/compare${s ? `?${s}` : ""}`;
@@ -132,17 +134,19 @@ export default function Compare() {
     setPair(null);
     setErr(null);
     if (!a || !b || a === b) return;
-    api.compare(a, b).then(setPair).catch((e) => setErr(String(e)));
+    let active = true;
+    api.compare(a, b).then(p => { if (active) setPair(p); }).catch(e => { if (active) setErr(String(e)); });
+    return () => { active = false; };
   }, [a, b]);
 
   return (
     <>
-      <h1>compare</h1>
+      <header className="compare-heading"><h1>Compare checkpoints</h1>
       <SyntheticNotice runs={runs.filter((r) => r.run_id === a || r.run_id === b)} />
-      <p className="page-sub">two runs graded on the same frozen questions - what changed?</p>
+      </header>
       <div className="row">
         <label>
-          eval{" "}
+          Evaluation{" "}
           <Tip text="The frozen question set both runs were graded on. Comparing across evals is meaningless - no paired rows - so the run pickers below only offer runs from this eval.">
             ?
           </Tip>{" "}
@@ -159,12 +163,10 @@ export default function Compare() {
             })}
           </select>
         </label>
-        <RunPicker label="base" runs={onManifest} value={a} onChange={(v) => { setA(v); writePairHash(v, b, true); }} other={runs.find((r) => r.run_id === b)} />
-        <RunPicker label="ckpt" runs={onManifest} value={b} onChange={(v) => { setB(v); writePairHash(a, v, true); }} other={runs.find((r) => r.run_id === a)} />
+        <RunPicker label="Baseline" runs={onManifest} value={a} onChange={(v) => { setA(v); writePairHash(v, b, true); }} other={runs.find((r) => r.run_id === b)} />
+        <RunPicker label="Checkpoint" runs={onManifest} value={b} onChange={(v) => { setB(v); writePairHash(a, v, true); }} other={runs.find((r) => r.run_id === a)} />
       </div>
-      {pair && (
-        <ContextLine pair={pair} runs={runs} />
-      )}
+
       {err && <p className="err">{err}</p>}
       {warnings.length > 0 && (
         <div className="banner warn">
@@ -176,25 +178,8 @@ export default function Compare() {
       {a && b && a === b && (
         <p className="sub">same run on both sides - pick two different runs to compare</p>
       )}
-      {pair && <Report pair={pair} runs={runs} />}
+      {pair && pair.run_a === a && pair.run_b === b && <Report key={JSON.stringify([a, b])} pair={pair} runs={runs} />}
     </>
-  );
-}
-
-/** What am I comparing? study · manifest · label names, for someone who landed via a deep link. */
-function ContextLine({ pair, runs }: { pair: PairReport; runs: Run[] }) {
-  const ra = runs.find((r) => r.run_id === pair.run_a);
-  const rb = runs.find((r) => r.run_id === pair.run_b);
-  const bits = [
-    ra?.study ?? rb?.study,
-    ra?.manifest ?? ra?.manifest_hash?.slice(0, 10),
-    ra?.model ?? rb?.model,
-  ].filter(Boolean);
-  return (
-    <p className="sub" style={{ marginTop: -8 }}>
-      {runLabel(ra, pair.run_a)} → {runLabel(rb, pair.run_b)}
-      {bits.length ? ` · ${bits.join(" · ")}` : ""}
-    </p>
   );
 }
 
@@ -254,6 +239,11 @@ function RunPicker({
 }
 
 function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
+  const [investigate, setInvestigate] = useState(hashParams().has("investigate"));
+  function inspectRow(row: string) {
+    setOpen(row);
+    requestAnimationFrame(() => document.getElementById("rowpanel")?.scrollIntoView({ block: "start" }));
+  }
   const ag = pair.agreement;
   const labelA = runLabel(runs.find((r) => r.run_id === pair.run_a), pair.run_a);
   const labelB = runLabel(runs.find((r) => r.run_id === pair.run_b), pair.run_b);
@@ -280,6 +270,20 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
   const filterable = !!Object.keys(pair.failure_rows_b ?? {}).length;
   return (
     <>
+      {pair.n_pairs > 0 && <section className="compare-result" aria-label="Paired results">
+        <div><span>Mean held-out score</span><strong>{pct(pair.acc_a)} <i>→</i> {pct(pair.acc_b)}</strong></div>
+        <dl>{[[ag.a_only, "Regressed"], [ag.b_only, "Improved"], [ag.both_right + ag.both_wrong, "Same outcome"]].map(([value, label]) =>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      </section>}
+      {investigate ? <Investigation pair={pair} inspect={inspectRow} /> : <button className="hotchip" onClick={() => setInvestigate(true)}>Investigate this regression</button>}
+      {open && (
+        <div className="rowpanel" id="rowpanel">
+          <RowPanel key={open} pair={pair} row={open} labelA={labelA} labelB={labelB} />
+        </div>
+      )}
+
+      <details className="compare-details"><summary>Comparison statistics</summary>
+      <ContextDetails runs={runs} pair={pair} />
       <div className="cards">
         <div className="card">
           <div className="big">
@@ -349,11 +353,6 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
           <div className="sub">estimated cost</div>
         </div>
       </div>
-      <p className="sub" style={{ marginTop: 2 }}>
-        green/red = ckpt relative to base - swap the two pickers and every sign
-        flips. a regression here is "was right under base, wrong under ckpt".
-      </p>
-
       <PairRead pair={pair} />
 
       <h2>
@@ -422,6 +421,7 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
         </>
       )}
 
+      </details>
       {pair.cells && pair.cells.length > 0 && (
         <>
           <h2>
@@ -483,7 +483,7 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
                   }`}
                   style={bg ? { background: bg } : undefined}
                   title={`${c.q ? c.q + "\n" : ""}${c.row_id} · ${c.p_a == null ? "-" : c.p_a.toFixed(2)} → ${c.p_b == null ? "-" : c.p_b.toFixed(2)}${hard ? " · status flip" : dp != null && Math.abs(dp) >= 0.5 ? " · reliability shift" : ""}`}
-                  onClick={() => setOpen(open === c.row_id ? null : c.row_id)}
+                  onClick={() => open === c.row_id ? setOpen(null) : inspectRow(c.row_id)}
                 />
               );
             })}
@@ -528,14 +528,8 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
         </>
       )}
 
-      {open && (
-        <div className="rowpanel" id="rowpanel">
-          <RowPanel pair={pair} row={open} labelA={labelA} labelB={labelB} />
-        </div>
-      )}
-
       {pair.flips.length > 0 && (
-        <>
+        <details className="compare-details"><summary>Changed questions ({pair.flips.length})</summary>
           <h2>
             questions that flipped{" "}
             <button
@@ -572,7 +566,7 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
                 <tr
                   key={f.row_id}
                   className={`${f.kind} fliprow${open === f.row_id ? " fk-on" : ""}`}
-                  onClick={() => setOpen(open === f.row_id ? null : f.row_id)}
+                  onClick={() => open === f.row_id ? setOpen(null) : inspectRow(f.row_id)}
                 >
                   <td title={f.q ?? f.row_id} style={{ maxWidth: 420 }}>
                     {f.q ? <div className="qcell-md"><Md text={f.q} /></div> : <span className="mono">{f.row_id}</span>}
@@ -587,7 +581,7 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
               ))}
             </tbody>
           </table>
-        </>
+        </details>
       )}
 
       {pair.excluded.length > 0 && (
@@ -607,6 +601,11 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
       )}
     </>
   );
+}
+
+function ContextDetails({ runs, pair }: { runs: Run[]; pair: PairReport }) {
+  const run = runs.find(r => r.run_id === pair.run_a);
+  return <p className="sub">{[run?.study, run?.manifest ?? run?.manifest_hash, run?.model].filter(Boolean).join(" · ")}</p>;
 }
 
 function pct(x: number) {
@@ -696,7 +695,8 @@ function RowPanel({
 }) {
   const [d, setD] = useState<RowDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [toks, setToks] = useState<{ t: string; d: number }[] | null>(null);
+  const [trace, setTrace] = useState<TokenTrace | null>(null);
+  const toks = trace && traceTokens(trace);
   // different renderers → no shared vocabulary, so per-token views are meaningless
   const tokenViews = pair.comparability?.token_views !== false;
   useEffect(() => {
@@ -705,13 +705,15 @@ function RowPanel({
     api.compareRow(pair.run_a, pair.run_b, row).then(setD).catch((e) => setErr(String(e)));
   }, [pair.run_a, pair.run_b, row]);
   useEffect(() => {
-    setToks(null);
+    setTrace(null);
+    let active = true;
     if (!tokenViews) return;
     // no divergence computed for this pair → the section just stays out
     api
       .divergenceTrace(pair.run_a, pair.run_b, row, 0)
-      .then((r) => setToks(r.tokens))
+      .then(r => { if (active) setTrace(r); })
       .catch(() => {});
+    return () => { active = false; };
   }, [pair.run_a, pair.run_b, row, tokenViews]);
 
   if (err) return <p className="err">{err}</p>;
@@ -750,7 +752,7 @@ function RowPanel({
           <div className="mini-label">
             where ckpt diverges on base's trace (sample 0)
           </div>
-          <Trace tokens={toks} mark={divPos} />
+          <Trace tokens={toks} reason={trace?.reason} mark={divPos} />
           <div className="sub" style={{ marginTop: 6 }}>
             {toks.length.toLocaleString()} tokens · Σ{" "}
             {toks.reduce((a, t) => a + t.d, 0).toFixed(1)} nats

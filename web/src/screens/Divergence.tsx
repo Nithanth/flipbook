@@ -163,12 +163,20 @@ export default function Divergence() {
                     {r.p_skip_base.toFixed(3)} → {r.p_skip_ckpt.toFixed(3)}
                   </td>
                   <td>
-                    <Spark delta={r.delta} mark={r.divergence_pos} n={r.n ?? undefined} scale={sparkScale} />
+                    <button
+                      type="button"
+                      className="trace-toggle"
+                      aria-label={`Token trace for ${r.row_id}, sample ${r.sample_idx}`}
+                      aria-expanded={isOpen}
+                    >
+                      <Spark delta={r.delta} mark={r.divergence_pos} n={r.n ?? undefined} scale={sparkScale} />
+                    </button>
                   </td>
                 </tr>,
                 isOpen && (
                   <ExpandedRow
                     key={`${key}-x`}
+                    synthetic={runs.some(run => run.run_id === sel.split("__")[0] && run.source === "synthetic")}
                     colSpan={collapseDiv ? 4 : 5}
                     base={sel.split("__")[0]}
                     ckpt={sel.split("__")[1]}
@@ -197,7 +205,10 @@ function PairRead({
 }) {
   if (!rows.length) return null;
   const n = rows.length;
-  const med = (xs: number[]) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const med = (xs: number[]) => {
+    const sorted = [...xs].sort((a, b) => a - b);
+    return (sorted[Math.floor((xs.length - 1) / 2)] + sorted[Math.floor(xs.length / 2)]) / 2;
+  };
   const medSum = med(rows.map((r) => r.sum_nats));
   const fracs = rows
     .filter((r) => r.divergence_pos != null && r.n)
@@ -257,11 +268,13 @@ function PairRead({
 /** Expanded row: the trace + the branch probe, sharing a "cut" position that
  *  clicks on a token set. */
 function ExpandedRow({
+  synthetic,
   colSpan,
   base,
   ckpt,
   r,
 }: {
+  synthetic: boolean;
   colSpan: number;
   base: string;
   ckpt: string;
@@ -278,24 +291,24 @@ function ExpandedRow({
           sample={r.sample_idx}
           delta={r.delta}
           mark={r.divergence_pos}
-          onPick={setCut}
-          cut={cut}
+          onPick={synthetic ? undefined : setCut}
+          cut={synthetic ? null : cut}
         />
         <div className="sub">
-          baseline sample {r.sample_idx} · {(r.n ?? r.delta.length).toLocaleString()} tokens ·
+          <a href={`#/compare?${new URLSearchParams({ a: base, b: ckpt, row: r.row_id })}`}>Compare the answers</a> · baseline sample {r.sample_idx} · {(r.n ?? r.delta.length).toLocaleString()} tokens ·
           Σ {r.sum_nats.toFixed(1)} nats · mean {r.mean_nats.toFixed(4)} nats/token
           {r.divergence_pos != null
             ? ` · first divergence at token ${r.divergence_pos.toLocaleString()}`
             : ""}
         </div>
-        <BranchView
+        {!synthetic && <BranchView
           base={base}
           ckpt={ckpt}
           row={r.row_id}
           sample={r.sample_idx}
           pos={cut}
           nTokens={r.n ?? r.delta.length}
-        />
+        />}
       </td>
     </tr>
   );
