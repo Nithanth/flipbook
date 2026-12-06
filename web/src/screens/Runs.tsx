@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Run } from "../api";
 import { runLabel } from "../runLabel";
-import SyntheticNotice from "../SyntheticNotice";
+import PageHeader from "../PageHeader";
 import Tip from "../Tip";
 import { GLOSSARY } from "../glossary";
 
@@ -41,9 +41,8 @@ export default function Runs() {
 
   return (
     <>
-      <h1>evals</h1>
-      <p className="page-sub">
-        every model artifact evaluated on a manifest, grouped by study
+      <PageHeader title="Evaluations" runs={runs}>
+        Every model artifact evaluated on a manifest, grouped by study
         {sel.length === 2 &&
           (comparable ? (
             <>
@@ -54,10 +53,9 @@ export default function Runs() {
             " - selected runs were graded on different manifests; they can't be paired"
           ))}
         {sel.length === 1 && " - select one more run on the same eval to compare"}
-      </p>
+      </PageHeader>
       {studies.map((s) => (
         <section key={s}>
-          <SyntheticNotice runs={runs.filter((r) => (r.study ?? "ungrouped") === s)} />
           <h2>
             {s}
             {s !== "ungrouped" && (
