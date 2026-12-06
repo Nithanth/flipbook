@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import textwrap
+from collections import Counter
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -36,7 +37,18 @@ def _run_rec(store: Store, ref: str) -> dict:
     try:
         return store.resolve_run(ref)
     except LookupError as e:
-        raise SystemExit(str(e)) from e
+        msg = str(e)
+        if msg.startswith("no run matches") and (runs := store.runs()):
+            pairs = Counter((r.get("study"), r.get("label")) for r in runs)
+            refs = sorted(
+                f"{r['study']}/{r['label']}"
+                if r.get("study") and r.get("label") and pairs[(r["study"], r["label"])] == 1
+                else r["run_id"]
+                for r in runs
+            )
+            more = f" ... (+{len(refs) - 8})" if len(refs) > 8 else ""
+            msg += f" - runs: {', '.join(refs[:8])}{more}"
+        raise SystemExit(msg) from e
 
 
 def _run_id(store: Store, ref: str) -> str:
@@ -1057,7 +1069,7 @@ def main(argv: list[str] | None = None) -> int:
         for r in sorted(store.runs(args.study),
                         key=lambda x: (x.get("study") or "", step(x))):
             label = r.get("label") or "-"
-            print(f"{r['run_id'][:12]}  {label:<12} {(r.get('study') or '-'):<12} "
+            print(f"{r['run_id'][:12]:<12}  {label:<12} {(r.get('study') or '-'):<12} "
                   f"{mnames.get(r.get('manifest_hash'), (r.get('manifest_hash') or '-')[:12]):<14} "
                   f"{r.get('effort')!s:<6} {r.get('k')!s:<3} {r.get('model_id') or ''}")
         return 0

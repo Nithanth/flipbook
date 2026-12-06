@@ -23,7 +23,6 @@ function writePairHash(a: string, b: string, push: boolean) {
   else q.delete("a");
   if (b) q.set("b", b);
   else q.delete("b");
-  q.delete("investigate");
   q.delete("row"); // a row deep link only names a row of the old pair
   const s = `${q}`;
   const url = `#/compare${s ? `?${s}` : ""}`;
@@ -239,7 +238,16 @@ function RunPicker({
 }
 
 function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
-  const [investigate, setInvestigate] = useState(hashParams().has("investigate"));
+  const [investigate, setInvestigateState] = useState(hashParams().has("investigate"));
+  // mirrored into the hash so a pair change or refresh keeps the panel open
+  const setInvestigate = (on: boolean) => {
+    setInvestigateState(on);
+    if (!onRoute("compare")) return;
+    const q = hashParams();
+    if (on) q.set("investigate", "1");
+    else q.delete("investigate");
+    window.history.replaceState(null, "", `#/compare?${q}`);
+  };
   function inspectRow(row: string) {
     setOpen(row);
     requestAnimationFrame(() => document.getElementById("rowpanel")?.scrollIntoView({ block: "start" }));
@@ -275,7 +283,10 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
         <dl>{[[ag.a_only, "Regressed"], [ag.b_only, "Improved"], [ag.both_right + ag.both_wrong, "Same outcome"]].map(([value, label]) =>
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </section>}
-      {investigate ? <Investigation pair={pair} inspect={inspectRow} /> : <button className="hotchip" onClick={() => setInvestigate(true)}>Investigate this regression</button>}
+      <button className="hotchip" aria-expanded={investigate} onClick={() => setInvestigate(!investigate)}>
+        {investigate ? "Hide investigation" : "Investigate this regression"}
+      </button>
+      {investigate && <Investigation pair={pair} inspect={inspectRow} />}
       {open && (
         <div className="rowpanel" id="rowpanel">
           <RowPanel key={open} pair={pair} row={open} labelA={labelA} labelB={labelB} />
