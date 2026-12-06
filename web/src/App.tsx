@@ -1,5 +1,5 @@
 import Connect from "./screens/Connect";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Runs from "./screens/Runs";
 import Compare from "./screens/Compare";
 import Divergence from "./screens/Divergence";
@@ -56,6 +56,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash());
   const [theme, setTheme] = useState<Theme>(initialTheme());
   const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const onHash = () => {
@@ -73,7 +74,11 @@ export default function App() {
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      toggleRef.current?.focus(); // the focused link is about to be hidden
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
@@ -83,6 +88,7 @@ export default function App() {
       <nav>
         <a className="brand" href="#/study"><Logo />flipbook</a>
         <button
+          ref={toggleRef}
           className="nav-toggle theme-btn"
           aria-expanded={menuOpen}
           aria-controls="nav-links"
