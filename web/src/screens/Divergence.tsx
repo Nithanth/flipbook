@@ -6,6 +6,10 @@ import Md from "../Md";
 import { runLabel } from "../runLabel";
 import PageHeader from "../PageHeader";
 import { GLOSSARY } from "../glossary";
+import { onRoute, rememberedParams } from "../route";
+
+const writePair = (base: string, ckpt: string) =>
+  window.history.replaceState(null, "", `#/divergence?${new URLSearchParams({ base, ckpt })}`);
 
 export default function Divergence() {
   const [pairs, setPairs] = useState<Pair[]>([]);
@@ -22,7 +26,12 @@ export default function Divergence() {
     api.runs().then(setRuns);
     api.divergencePairs().then((ps) => {
       setPairs(ps);
-      if (ps.length && !sel) setSel(`${ps[0].base}__${ps[0].ckpt}`);
+      if (!ps.length || sel) return;
+      // default to the pair open in Compare, if it was scored for divergence
+      const cmp = rememberedParams("compare");
+      const p = ps.find((x) => x.base === cmp.get("a") && x.ckpt === cmp.get("b")) ?? ps[0];
+      setSel(`${p.base}__${p.ckpt}`);
+      if (onRoute("divergence")) writePair(p.base, p.ckpt);
     });
   }, []);
 
@@ -31,7 +40,7 @@ export default function Divergence() {
     const [base, ckpt] = v.split("__");
     setSel(v);
     setOpen(null);
-    window.history.replaceState(null, "", `#/divergence?${new URLSearchParams({ base, ckpt })}`);
+    writePair(base, ckpt);
   };
   const label = (id: string) => runLabel(runs.find((x) => x.run_id === id), id);
   // group pairs by study like compare's RunPicker; a pair belongs to its
