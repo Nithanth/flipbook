@@ -29,7 +29,8 @@ export default function Runs() {
       runs.filter((r) => (r.study ?? "ungrouped") === a).length,
   );
 
-  const selRuns = sel.map((id) => runs.find((r) => r.run_id === id)!);
+  // a poll can drop a selected run (e.g. a reseeded demo), so resolve ids against the current list
+  const selRuns = sel.flatMap((id) => runs.find((r) => r.run_id === id) ?? []);
   const comparable =
     selRuns.length === 2 &&
     selRuns[0].manifest_hash != null &&
@@ -42,7 +43,7 @@ export default function Runs() {
       <h1>evals</h1>
       <p className="page-sub">every model artifact evaluated on a manifest, grouped by study</p>
       <div className="select-bar" role="status">
-        <span className="select-count">{sel.length}/2 selected</span>
+        <span className="select-count">{selRuns.length}/2 selected</span>
         {selRuns.length ? (
           selRuns.map((r) => (
             <button key={r.run_id} className="select-chip" onClick={() => toggle(r.run_id)} aria-label={`Unselect ${runLabel(r)}`}>
@@ -52,14 +53,14 @@ export default function Runs() {
         ) : (
           <span className="sub">Tick two runs graded on the same eval to compare them.</span>
         )}
-        {sel.length === 1 && <span className="sub">Pick one more on the same eval.</span>}
-        {sel.length === 2 && !comparable && (
+        {selRuns.length === 1 && <span className="sub">Pick one more on the same eval.</span>}
+        {selRuns.length === 2 && !comparable && (
           <span className="err">These were graded on different evals and can't be paired.</span>
         )}
         <span className="select-actions">
-          {sel.length > 0 && <button className="theme-btn" onClick={() => setSel([])}>Clear</button>}
+          {selRuns.length > 0 && <button className="theme-btn" onClick={() => setSel([])}>Clear</button>}
           {comparable ? (
-            <a className="select-go" href={`#/compare?a=${sel[0]}&b=${sel[1]}`}>Compare selected →</a>
+            <a className="select-go" href={`#/compare?a=${selRuns[0].run_id}&b=${selRuns[1].run_id}`}>Compare selected →</a>
           ) : (
             <button className="select-go" disabled>Compare selected →</button>
           )}
