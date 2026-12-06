@@ -442,7 +442,7 @@ td.tracexp .sub { margin-top: 6px; }
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
 }
 .tip-right::after { left: auto; right: 0; }
-.tip:hover::after { opacity: 1; }
+.tip:hover::after, .tip:focus-visible::after { opacity: 1; }
 
 td a { color: var(--accent); text-decoration: none; }
 td a:hover { text-decoration: underline; }

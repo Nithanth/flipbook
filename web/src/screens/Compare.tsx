@@ -223,7 +223,7 @@ function RunPicker({
                     disabled={!!why}
                     title={why ? `cannot compare: ${why}` : undefined}
                   >
-                    {runLabel(r)} · k={r.k ?? "?"}
+                    {runLabel(r)} · {r.k ?? "?"} samples/question
                     {why ? ` (${why})` : ""}
                   </option>
                 );
