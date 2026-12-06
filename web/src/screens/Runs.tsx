@@ -29,29 +29,45 @@ export default function Runs() {
       runs.filter((r) => (r.study ?? "ungrouped") === a).length,
   );
 
-  const selRuns = sel.map((id) => runs.find((r) => r.run_id === id)!);
+  // a poll can drop a selected run (e.g. a reseeded demo), so resolve ids against the current list
+  const selRuns = sel.flatMap((id) => runs.find((r) => r.run_id === id) ?? []);
   const comparable =
     selRuns.length === 2 &&
     selRuns[0].manifest_hash != null &&
     selRuns[0].manifest_hash === selRuns[1].manifest_hash;
   const toggle = (id: string) =>
-    setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id].slice(-2)));
+    setSel((s) => {
+      const live = s.filter((x) => runs.some((r) => r.run_id === x));
+      return live.includes(id) ? live.filter((x) => x !== id) : [...live, id].slice(-2);
+    });
 
   return (
     <>
-      <PageHeader title="Evaluations" runs={runs}>
-        Every model artifact evaluated on a manifest, grouped by study
-        {sel.length === 2 &&
-          (comparable ? (
-            <>
-              {" - "}
-              <a href={`#/compare?a=${sel[0]}&b=${sel[1]}`}>compare the selected pair →</a>
-            </>
+      <PageHeader title="Evaluations" runs={runs}>Every model artifact evaluated on a manifest, grouped by study</PageHeader>
+      <div className="select-bar" role="status">
+        <span className="select-count">{selRuns.length}/2 selected</span>
+        {selRuns.length ? (
+          selRuns.map((r) => (
+            <button key={r.run_id} className="select-chip" onClick={() => toggle(r.run_id)} aria-label={`Unselect ${runLabel(r)}`}>
+              {runLabel(r)} ×
+            </button>
+          ))
+        ) : (
+          <span className="sub">Tick two runs graded on the same eval to compare them.</span>
+        )}
+        {selRuns.length === 1 && <span className="sub">Pick one more on the same eval.</span>}
+        {selRuns.length === 2 && !comparable && (
+          <span className="err">These were graded on different evals and can't be paired.</span>
+        )}
+        <span className="select-actions">
+          {selRuns.length > 0 && <button className="theme-btn" onClick={() => setSel([])}>Clear</button>}
+          {comparable ? (
+            <a className="select-go" href={`#/compare?a=${selRuns[0].run_id}&b=${selRuns[1].run_id}`}>Compare selected →</a>
           ) : (
-            " - selected runs were graded on different manifests; they can't be paired"
-          ))}
-        {sel.length === 1 && " - select one more run on the same eval to compare"}
-      </PageHeader>
+            <button className="select-go" disabled>Compare selected →</button>
+          )}
+        </span>
+      </div>
       {studies.map((s) => (
         <section key={s}>
           <h2>
@@ -81,12 +97,21 @@ export default function Runs() {
               {runs
                 .filter((r) => (r.study ?? "ungrouped") === s)
                 .sort((x, y) => (x.train_step ?? -1) - (y.train_step ?? -1))
-                .map((r) => (
-                  <tr key={r.run_id}>
+                .map((r) => {
+                  const picked = sel.includes(r.run_id);
+                  const offEval =
+                    !picked && selRuns.length === 1 && selRuns[0].manifest_hash !== r.manifest_hash;
+                  return (
+                  <tr
+                    key={r.run_id}
+                    className={picked ? "row-picked" : offEval ? "row-off" : undefined}
+                    title={offEval ? "Graded on a different eval than your selection" : undefined}
+                  >
                     <td>
                       <input
                         type="checkbox"
-                        checked={sel.includes(r.run_id)}
+                        aria-label={`Select ${runLabel(r)} to compare`}
+                        checked={picked}
                         onChange={() => toggle(r.run_id)}
                       />
                     </td>
@@ -110,7 +135,8 @@ export default function Runs() {
                       {r.run_id.slice(0, 12)}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
             </tbody>
           </table>
         </section>
