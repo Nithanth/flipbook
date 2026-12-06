@@ -26,8 +26,10 @@ export default function CheckpointPanel({
     return id ? runs.find((x) => x.run_id === id) : undefined;
   };
   const fallbackBase = runs.find((r) => r.train_step == null);
-  // the same run the Study chart plots at this step: the first finished one
-  const run = atStep.find((r) => r.state !== "running") ?? atStep[0];
+  // the run the Study chart plots at this step: the evaluator charts the
+  // baseline's effort (its first configured one), else the first finished run
+  const done = atStep.filter((r) => r.state !== "running");
+  const run = done.find((r) => r.effort === (named(r) ?? fallbackBase)?.effort) ?? done[0] ?? atStep[0];
   const base = named(run) ?? fallbackBase;
   const prev = runs
     .filter((r) => r.train_step != null && r.train_step < step && r.effort === run?.effort)
