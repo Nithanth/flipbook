@@ -10,8 +10,35 @@ type Route = (typeof ROUTES)[number] | "connect";
 type Theme = "dark" | "light";
 
 function routeFromHash(): Route {
-  const r = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+  return routeOf(window.location.hash);
+}
+
+// last query string seen on each route, so nav links return to the same study / pair
+type Memory = Partial<Record<Route, string>>;
+
+function routeOf(hash: string): Route {
+  const r = hash.replace(/^#\/?/, "").split("?")[0];
   return r === "connect" || (ROUTES as readonly string[]).includes(r) ? (r as Route) : "study";
+}
+
+function queryOf(hash: string): string {
+  return hash.split("?")[1] ?? "";
+}
+
+// row/sample deep links open one answer; the panel can be closed without clearing them, so don't replay them
+function rememberedQuery(hash: string): string {
+  const q = new URLSearchParams(queryOf(hash));
+  q.delete("row");
+  q.delete("sample");
+  return q.toString();
+}
+
+function loadMemory(): Memory {
+  try {
+    return JSON.parse(sessionStorage.getItem("nav-memory") ?? "{}") as Memory;
+  } catch {
+    return {};
+  }
 }
 
 function initialTheme(): Theme {
@@ -55,9 +82,19 @@ function MoonIcon() {
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash());
   const [theme, setTheme] = useState<Theme>(initialTheme());
+  const [memory, setMemory] = useState<Memory>(loadMemory);
 
   useEffect(() => {
-    const onHash = () => setRoute(routeFromHash());
+    // screens update their params with replaceState (no event), so read the query we are leaving from oldURL
+    const onHash = (e: HashChangeEvent) => {
+      const old = new URL(e.oldURL).hash;
+      setMemory((m) => {
+        const next = { ...m, [routeOf(old)]: rememberedQuery(old) };
+        sessionStorage.setItem("nav-memory", JSON.stringify(next));
+        return next;
+      });
+      setRoute(routeFromHash());
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -67,12 +104,19 @@ export default function App() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
+  const href = (r: Route) => {
+    const q = memory[r];
+    return q ? `#/${r}?${q}` : `#/${r}`;
+  };
+
   return (
     <div className="app">
       <nav>
-        <a className="brand" href="#/study"><Logo />flipbook</a>
+        <a className="brand" href={href("study")} onClick={(e) => route === "study" && e.preventDefault()}><Logo />flipbook</a>
         {ROUTES.map((r) => (
-          <a key={r} href={`#/${r}`} className={r === route ? "active" : ""}>
+          <a key={r} href={href(r)} className={r === route ? "active" : ""} aria-current={r === route ? "page" : undefined}
+            // the current page's params change without a rerender, so a click on it would reload stale ones
+            onClick={(e) => r === route && e.preventDefault()}>
             {r}
           </a>
         ))}
