@@ -602,7 +602,27 @@ migration helpers (rarely needed): import-evalstore, import-metrics
 """
 
 
+# commands that autoload _TINKER_ENV before sampling
+_ENV_CMDS = ("eval", "demo", "track", "diverge", "effort")
+
+
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except Exception as e:
+        # tinker raises this from deep inside client setup; a traceback hides the fix
+        from tinker.lib._auth_token_provider import MISSING_API_KEY_MESSAGE
+        if str(e) != MISSING_API_KEY_MESSAGE:
+            raise
+        cmd = (sys.argv[1:] if argv is None else argv)[:1]
+        env_file = f", put it in {_TINKER_ENV}" if cmd and cmd[0] in _ENV_CMDS else ""
+        raise SystemExit(
+            f"no Tinker API key - set TINKER_API_KEY{env_file}, "
+            "or run `tinker auth login`; `flipbook doctor` checks your setup"
+        ) from None
+
+
+def _main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="flipbook",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -788,7 +808,7 @@ def main(argv: list[str] | None = None) -> int:
         ap.print_help()
         return 2
     args = ap.parse_args(argv)
-    if args.cmd in ("eval", "demo", "track", "diverge", "effort"):
+    if args.cmd in _ENV_CMDS:
         _load_tinker_env()
     if args.cmd == "guide":
         print(_GUIDE)
