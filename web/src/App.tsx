@@ -112,7 +112,7 @@ export default function App() {
   return (
     <div className="app">
       <nav>
-        <a className="brand" href={href("study")}><Logo />flipbook</a>
+        <a className="brand" href={href("study")} onClick={(e) => route === "study" && e.preventDefault()}><Logo />flipbook</a>
         {ROUTES.map((r) => (
           <a key={r} href={href(r)} className={r === route ? "active" : ""} aria-current={r === route ? "page" : undefined}
             // the current page's params change without a rerender, so a click on it would reload stale ones
