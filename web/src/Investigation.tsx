@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, type DivergenceRow, type PairReport } from "./api";
 
-export default function Investigation({ pair, inspect }: {
+export default function Investigation({ pair, open, inspect }: {
   pair: PairReport;
+  open: string | null;
   inspect: (row: string) => void;
 }) {
   const [traces, setTraces] = useState<DivergenceRow[]>([]);
@@ -55,7 +56,7 @@ export default function Investigation({ pair, inspect }: {
       const query = trace && new URLSearchParams({ base: pair.run_a, ckpt: pair.run_b, row: c.row_id, sample: String(trace.sample_idx) });
       return <div key={c.row_id} className="investigation-example">
         {leading && <span className="sub">{outside === c ? "Exception" : "Example"} · {leading.kind}</span>}
-        <button onClick={() => inspect(c.row_id)}>{c.q || c.row_id}</button>
+        <button aria-expanded={open === c.row_id} onClick={() => inspect(c.row_id)}>{c.q || c.row_id}</button>
         <div className="sub">Score {percent(c.p_a!)} → {percent(c.p_b!)}
           {query && trace && <> · <a href={`#/divergence?${query}`}>Token trace →</a></>}
         </div>

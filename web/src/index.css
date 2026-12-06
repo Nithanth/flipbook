@@ -537,3 +537,9 @@ nav .connect-link { color: var(--accent); border: 1px solid var(--border); }
 .study-results { overflow-x:auto; }
 .study-range { display:block; white-space:nowrap; color:var(--muted); font-size:12px; }
 .study-method p { max-width:65ch; line-height:1.5; }
+
+.disclosure { font: inherit; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: 100%; text-align: left; background: none; color: var(--text); border: 0; border-bottom: 1px solid var(--border); padding: 12px 0; margin-top: 4px; cursor: pointer; }
+.disclosure:hover .disclosure-title { color: var(--accent); }
+.disclosure-caret { width: 1em; color: var(--muted); }
+.disclosure-title { font-size: 15px; font-weight: 600; }
+.investigation-example button[aria-expanded="true"] { color: var(--accent); }
