@@ -31,11 +31,11 @@ export default function CheckpointPanel({
     return id ? runs.find((x) => x.run_id === id) : undefined;
   };
   const fallbackBase = runs.find((r) => r.train_step == null);
-  // multi-effort studies have one run per effort at each step: stay on one effort
-  const run = atStep.find((r) => r.effort === (named(r) ?? fallbackBase)?.effort) ?? atStep[0];
+  // the same run the Study chart plots at this step: the first finished one
+  const run = atStep.find((r) => r.state !== "running") ?? atStep[0];
   const base = named(run) ?? fallbackBase;
   const prev = runs
-    .filter((r) => r.train_step != null && r.train_step < step && r.effort === run?.effort && r.run_id !== base?.run_id)
+    .filter((r) => r.train_step != null && r.train_step < step && r.effort === run?.effort)
     .sort((x, y) => y.train_step! - x.train_step!)[0];
   // the first checkpoint has no previous one, so it compares against the baseline
   const other = against === "prev" ? (prev ?? base) : base;
