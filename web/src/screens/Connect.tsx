@@ -18,9 +18,17 @@ export default function Connect() {
     api.manifests().then(setManifests).catch(() => setError("Could not load frozen evaluations. Enter the manifest name from your store."));
   }, []);
   const saved = mode === "Saved checkpoints";
-  const ready = study.trim() && manifest.trim() && store.trim() && (saved ? logDir.trim() : baseline.trim());
-  const track = `uv run flipbook track --manifest=${quote(manifest)} --study=${quote(study)} --store=${quote(store)} --include-base`;
-  const python = JSON.stringify;
+  const fields: [string, string, string][] = [
+    ["Study name", study, "study"], ["Frozen evaluation", manifest, "manifest"], ["Flipbook store", store, "store"],
+    saved ? ["Cookbook log directory", logDir, "log-dir"] : ["Baseline model or run", baseline, "baseline"],
+  ];
+  const missing = fields.filter(([, v]) => !v.trim()).map(([label]) => label);
+  const ready = !missing.length;
+  // empty fields render as <placeholders> so the command is visible while it is being filled in
+  const sh = (v: string, ph: string) => (v.trim() ? quote(v) : `<${ph}>`);
+  const python = (v: string, ph: string) => (v.trim() ? JSON.stringify(v) : `<${ph}>`);
+  const track = `uv run flipbook track --manifest=${sh(manifest, "manifest")} --study=${sh(study, "study")} --store=${sh(store, "store")} --include-base`;
+  const preClass = ready ? undefined : "preview-incomplete";
   const hook = recipe === "SFT" ? "infrequent_eval" : "eval";
   return (
     <section className="connect">
@@ -52,21 +60,19 @@ export default function Connect() {
       {saved ? <>
         <h2>Evaluate saved checkpoints</h2>
         <p>Use the cookbook directory containing checkpoints.jsonl with saved sampler paths. The evaluator scores the base model and each saved checkpoint. Review the forecast before running the sampling command.</p>
-        {ready && <>
-          <h3>Forecast evaluation cost</h3>
-          <pre>{`${track} --forecast -- ${quote(logDir)}`}</pre>
-          <h3>Run the evaluation</h3>
-          <pre>{`${track} -- ${quote(logDir)}`}</pre>
-        </>}
+        <h3>Forecast evaluation cost</h3>
+        <pre className={preClass}>{`${track} --forecast -- ${sh(logDir, "log-dir")}`}</pre>
+        <h3>Run the evaluation</h3>
+        <pre className={preClass}>{`${track} -- ${sh(logDir, "log-dir")}`}</pre>
       </> : <>
         <h2>Attach the checkpoint evaluator</h2>
         <p>Before starting your recipe, add this evaluator and merge the settings into your cookbook config. It samples the baseline and checkpoints using your Tinker account.</p>
-        {ready && <pre>{`from flipbook.evaluator import RegressionEvaluator
+        <pre className={preClass}>{`from flipbook.evaluator import RegressionEvaluator
 from flipbook.store import Store
 
 evaluator = RegressionEvaluator(
-    study=${python(study)}, manifest=${python(manifest)},
-    baseline=${python(baseline)}, store=Store(${python(store)}),
+    study=${python(study, "study")}, manifest=${python(manifest, "manifest")},
+    baseline=${python(baseline, "baseline")}, store=Store(${python(store, "store")}),
     eval_every=8, diverge=False, effort_pair=None,
 )
 
@@ -74,10 +80,10 @@ evaluator = RegressionEvaluator(
 # Append the builder if your recipe already has evaluators.
 ${hook}_every = 8
 save_every = 8
-${recipe === "SFT" ? "infrequent_evaluator_builders" : "evaluator_builders"} = [lambda: evaluator]`}</pre>}
+${recipe === "SFT" ? "infrequent_evaluator_builders" : "evaluator_builders"} = [lambda: evaluator]`}</pre>
       </>}
       {ready ? <p>After the first results are written, <a href={`#/study?name=${encodeURIComponent(study)}`}>open the regression study</a> to inspect score changes and individual answers.</p>
-        : <p className="sub">Fill in the fields above to generate the {saved ? "commands" : "recipe settings"}.</p>}
+        : <p className="sub" role="status">Preview - fill in {missing.join(", ")} to replace the &lt;placeholders&gt; before copying.</p>}
     </section>
   );
 }

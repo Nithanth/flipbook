@@ -537,3 +537,5 @@ nav .connect-link { color: var(--accent); border: 1px solid var(--border); }
 .study-results { overflow-x:auto; }
 .study-range { display:block; white-space:nowrap; color:var(--muted); font-size:12px; }
 .study-method p { max-width:65ch; line-height:1.5; }
+
+.preview-incomplete { opacity: .7; border-style: dashed; }
