@@ -25,6 +25,14 @@ function queryOf(hash: string): string {
   return hash.split("?")[1] ?? "";
 }
 
+// row/sample deep links open one answer; the panel can be closed without clearing them, so don't replay them
+function rememberedQuery(hash: string): string {
+  const q = new URLSearchParams(queryOf(hash));
+  q.delete("row");
+  q.delete("sample");
+  return q.toString();
+}
+
 function loadMemory(): Memory {
   try {
     return JSON.parse(sessionStorage.getItem("nav-memory") ?? "{}") as Memory;
@@ -81,7 +89,7 @@ export default function App() {
     const onHash = (e: HashChangeEvent) => {
       const old = new URL(e.oldURL).hash;
       setMemory((m) => {
-        const next = { ...m, [routeOf(old)]: queryOf(old) };
+        const next = { ...m, [routeOf(old)]: rememberedQuery(old) };
         sessionStorage.setItem("nav-memory", JSON.stringify(next));
         return next;
       });
