@@ -26,6 +26,7 @@ function writeStudyHash(name: string, push: boolean) {
   q.delete("iter"); // iteration numbers don't carry across studies
   q.delete("step");
   q.delete("vs");
+  q.delete("row");
   q.set("name", name);
   const url = `#/study?${q}`;
   if (push) window.location.hash = url;
@@ -42,6 +43,7 @@ export default function Study() {
   // the open checkpoint panel lives in the hash (?step=&vs=) so back/refresh/share keep it
   const [step, setStep] = useState<number | null>(() => stepParam(hashParams()));
   const [against, setAgainst] = useState<Against>(() => (hashParams().get("vs") === "base" ? "base" : "prev"));
+  const [openRow, setOpenRow] = useState<string | null>(() => hashParams().get("row"));
 
   useEffect(() => {
     Promise.all([api.studies(), api.runs()]).then(([ss, rs]) => {
@@ -68,6 +70,7 @@ export default function Study() {
       setStudy(q.get("name") ?? "");
       setStep(stepParam(q));
       setAgainst(q.get("vs") === "base" ? "base" : "prev");
+      setOpenRow(q.get("row"));
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -99,26 +102,35 @@ export default function Study() {
     setStudy(name);
     writeStudyHash(name, true);
   };
-  const writePanel = (s: number | null, vs: Against) => {
+  const writePanel = (s: number | null, vs: Against, row: string | null = null) => {
     const q = hashParams();
     if (s == null) q.delete("step");
     else q.set("step", String(s));
     if (s == null || vs === "prev") q.delete("vs");
     else q.set("vs", vs);
+    if (s == null || !row) q.delete("row");
+    else q.set("row", row);
     window.history.replaceState(null, "", `#/study?${q}`);
   };
   const go = (s: number) => {
     if (!detail?.runs.some((x) => x.train_step === s)) return;
     setStep(s);
+    setOpenRow(null);
     writePanel(s, against);
   };
   const closePanel = () => {
     setStep(null);
+    setOpenRow(null);
     writePanel(null, against);
   };
   const pickAgainst = (vs: Against) => {
     setAgainst(vs);
+    setOpenRow(null); // the other pair may not have flipped on this row
     writePanel(step, vs);
+  };
+  const pickRow = (row: string | null) => {
+    setOpenRow(row);
+    writePanel(step, against, row);
   };
 
   const models = [...new Set(detail?.runs.map((r) => r.model).filter(Boolean))];
@@ -176,7 +188,7 @@ export default function Study() {
       {detail?.study === study && detail.has_rollouts && <Rollouts key={study} study={study} />}
       {detail && derived && derived.rows.length > 0 && <StepTable d={derived} runs={detail.runs} open={step} go={go} />}
       {detail?.study === study && step != null && (
-        <CheckpointPanel key={step} runs={detail.runs} step={step} against={against} setAgainst={pickAgainst} onClose={closePanel} />
+        <CheckpointPanel key={step} runs={detail.runs} step={step} against={against} setAgainst={pickAgainst} openRow={openRow} setOpenRow={pickRow} onClose={closePanel} />
       )}
     </>
   );

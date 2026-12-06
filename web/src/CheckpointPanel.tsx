@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type PairReport, type Run } from "./api";
 import Md from "./Md";
+import RowPanel from "./RowPanel";
 import { runLabel } from "./runLabel";
 
 export type Against = "prev" | "base";
@@ -11,12 +12,16 @@ export default function CheckpointPanel({
   step,
   against,
   setAgainst,
+  openRow,
+  setOpenRow,
   onClose,
 }: {
   runs: Run[];
   step: number;
   against: Against;
   setAgainst: (a: Against) => void;
+  openRow: string | null;
+  setOpenRow: (row: string | null) => void;
   onClose: () => void;
 }) {
   const run = runs.find((r) => r.train_step === step);
@@ -58,7 +63,7 @@ export default function CheckpointPanel({
   const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
   const cmp = a && b ? `#/compare?a=${a}&b=${b}` : null;
   return (
-    <aside className="side-panel" aria-label={`step ${step} changes`}>
+    <aside className={openRow ? "side-panel wide" : "side-panel"} aria-label={`step ${step} changes`}>
       <header>
         <div>
           <div className="mini-label">checkpoint</div>
@@ -92,8 +97,15 @@ export default function CheckpointPanel({
             <ul className="side-flips">
               {pair.flips.map((f) => (
                 <li key={f.row_id} className={f.kind}>
-                  <span className="flip-kind">{f.kind === "regression" ? "▼" : "▲"} {f.kind}{f.hard ? " (hard)" : ""} · {f.p_a.toFixed(2)} → {f.p_b.toFixed(2)}</span>
-                  {f.q ? <div className="qcell-md"><Md text={f.q} /></div> : <span className="mono">{f.row_id}</span>}
+                  <button className="flip-btn" aria-expanded={openRow === f.row_id} onClick={() => setOpenRow(openRow === f.row_id ? null : f.row_id)}>
+                    <span className="flip-kind">{openRow === f.row_id ? "▾" : "▸"} {f.kind}{f.hard ? " (hard)" : ""} · {f.p_a.toFixed(2)} → {f.p_b.toFixed(2)}</span>
+                    {f.q ? <div className="qcell-md"><Md text={f.q} /></div> : <span className="mono">{f.row_id}</span>}
+                  </button>
+                  {openRow === f.row_id && (
+                    <div className="side-row">
+                      <RowPanel pair={pair} row={f.row_id} labelA={runLabel(other)} labelB={runLabel(run)} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
