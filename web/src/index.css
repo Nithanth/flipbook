@@ -558,3 +558,16 @@ tr.row-off td { opacity: .45; }
 .disclosure-caret { width: 1em; color: var(--muted); }
 .disclosure-title { font-size: 15px; font-weight: 600; }
 .investigation-example button[aria-expanded="true"] { color: var(--accent); }
+
+.nav-links { display: contents; }
+.nav-toggle { display: none; gap: 6px; }
+@media (max-width: 640px) {
+  nav { flex-wrap: wrap; gap: 8px; }
+  nav .brand { margin-right: auto; }
+  .nav-toggle { display: inline-flex; }
+  .nav-links { display: none; }
+  .nav-links.open { display: flex; flex-direction: column; order: 3; width: 100%; gap: 2px; }
+  .nav-links a { padding: 10px; font-size: 15px; }
+  .nav-links .spacer { display: none; }
+  .nav-links .connect-link { margin-top: 6px; text-align: center; }
+}

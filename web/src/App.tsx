@@ -55,9 +55,13 @@ function MoonIcon() {
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash());
   const [theme, setTheme] = useState<Theme>(initialTheme());
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    const onHash = () => setRoute(routeFromHash());
+    const onHash = () => {
+      setRoute(routeFromHash());
+      setMenuOpen(false);
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -67,17 +71,34 @@ export default function App() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
   return (
     <div className="app">
       <nav>
         <a className="brand" href="#/study"><Logo />flipbook</a>
+        <button
+          className="nav-toggle theme-btn"
+          aria-expanded={menuOpen}
+          aria-controls="nav-links"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <span aria-hidden>{menuOpen ? "✕" : "☰"}</span> {route === "connect" ? "evaluate" : route}
+        </button>
+        <div id="nav-links" className={menuOpen ? "nav-links open" : "nav-links"}>
         {ROUTES.map((r) => (
           <a key={r} href={`#/${r}`} className={r === route ? "active" : ""}>
             {r}
           </a>
         ))}
         <span className="spacer" />
-        <a href="#/connect" className="connect-link">Evaluate checkpoints</a>
+        <a href="#/connect" className={route === "connect" ? "connect-link active" : "connect-link"}>Evaluate checkpoints</a>
+        </div>
         <button
           className="theme-btn"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
