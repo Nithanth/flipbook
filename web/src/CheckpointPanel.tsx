@@ -109,7 +109,7 @@ export default function CheckpointPanel({
                 <li key={f.row_id} className={f.kind}>
                   <button className="flip-btn" aria-expanded={openRow === f.row_id} onClick={() => setOpenRow(openRow === f.row_id ? null : f.row_id)}>
                     <span className="flip-kind">{openRow === f.row_id ? "▾" : "▸"} {f.kind}{f.hard ? " (hard)" : ""} · {f.p_a.toFixed(2)} → {f.p_b.toFixed(2)}</span>
-                    {f.q ? <div className="qcell-md"><Md text={f.q} /></div> : <span className="mono">{f.row_id}</span>}
+                    {openRow === f.row_id ? null : f.q ? <div className="qcell-md"><Md text={f.q} /></div> : <span className="mono">{f.row_id}</span>}
                   </button>
                   {openRow === f.row_id && (
                     <div className="side-row">
