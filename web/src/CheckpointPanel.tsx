@@ -32,7 +32,7 @@ export default function CheckpointPanel({
   const run = done.find((r) => r.effort === (named(r) ?? fallbackBase)?.effort) ?? done[0] ?? atStep[0];
   const base = named(run) ?? fallbackBase;
   const prev = runs
-    .filter((r) => r.train_step != null && r.train_step < step && r.effort === run?.effort)
+    .filter((r) => r.train_step != null && r.train_step < step && r.effort === run?.effort && r.study === run?.study)
     .sort((x, y) => y.train_step! - x.train_step!)[0];
   // the first checkpoint has no previous one, so it compares against the baseline
   const other = against === "prev" ? (prev ?? base) : base;
