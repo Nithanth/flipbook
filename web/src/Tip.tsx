@@ -11,7 +11,7 @@ export default function Tip({
   children: ReactNode;
 }) {
   return (
-    <span className={right ? "tip tip-right" : "tip"} data-tip={text}>
+    <span className={right ? "tip tip-right" : "tip"} data-tip={text} tabIndex={0} aria-label={typeof children === "string" ? `${children}: ${text}` : text}>
       {children}
     </span>
   );

@@ -5,6 +5,7 @@ import { BranchView, Spark, TraceView } from "../Trace";
 import Md from "../Md";
 import { runLabel } from "../runLabel";
 import SyntheticNotice from "../SyntheticNotice";
+import { GLOSSARY } from "../glossary";
 
 export default function Divergence() {
   const [pairs, setPairs] = useState<Pair[]>([]);
@@ -128,11 +129,11 @@ export default function Divergence() {
           <thead>
             <tr>
               <th>row</th>
-              <th><Tip text="Total log-prob shift of the checkpoint vs base, summed over every token of the baseline's own trace. Positive = the checkpoint assigns these traces higher probability than the baseline did (sharpened onto its own distribution); negative = it moved away from them.">Σ nats</Tip></th>
+              <th><Tip text={GLOSSARY.sumNats}>Σ nats</Tip></th>
               {!collapseDiv && (
-                <th><Tip text="Token position where the two models' per-token log-probs first diverge materially - roughly where the checkpoint starts reasoning differently.">first div</Tip></th>
+                <th><Tip text={GLOSSARY.firstDiv}>first div</Tip></th>
               )}
-              <th><Tip text="Probability of ending the response at token 0 (emit nothing), base → checkpoint. A jump means the checkpoint wants to skip the question entirely.">p_skip</Tip></th>
+              <th><Tip text={`${GLOSSARY.pSkip} Shown base → checkpoint.`}>p_skip</Tip></th>
               <th><Tip text="Per-token log-prob delta along the baseline trace, compressed to a sparkline. Red bars = checkpoint less confident than base there; the amber tick marks first divergence.">trace</Tip></th>
             </tr>
           </thead>

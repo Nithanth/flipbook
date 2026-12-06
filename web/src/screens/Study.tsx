@@ -4,6 +4,7 @@ import Tip from "../Tip";
 import Rollouts from "./Rollouts";
 import SyntheticNotice from "../SyntheticNotice";
 import { onRoute } from "../route";
+import { GLOSSARY } from "../glossary";
 
 function hashParams(): URLSearchParams {
   if (!onRoute("study")) return new URLSearchParams();
@@ -764,11 +765,11 @@ function MetricStrip({
   go: (step: number) => void;
 }) {
   const evalCards: [string, string, (r: StepRow) => number | undefined, (v: number) => string][] = [
-    [`pass@${d.k}`, "fraction of questions where at least one of the k samples was correct - the headroom above pass@1", (r) => r.passK, (v) => `${(v * 100).toFixed(1)}%`],
+    [`pass@${d.k}`, GLOSSARY.passK, (r) => r.passK, (v) => `${(v * 100).toFixed(1)}%`],
     ["divergence (nats)", "How far the checkpoint's token probabilities moved from base on the baseline's own reasoning traces. Positive = the checkpoint assigns the baseline's traces higher probability than the baseline did (sharpened onto its own distribution); negative = it moved away from them. ~0 = unchanged policy; very negative = the internals shifted hard - often before accuracy shows it.", (r) => r.div, (v) => v.toLocaleString("en-US", { maximumFractionDigits: 0 })],
     ["Answer length", "Average response length. A sudden drop or spike means the model changed how it answers (rambling into the cap, or collapsing to short format-locked answers).", (r) => r.genTok, (v) => v.toLocaleString("en-US", { maximumFractionDigits: 0 })],
     ["truncation", "Fraction of samples that hit the max-token cap before finishing. High truncation = the model rambles and never emits a final answer.", (r) => r.trunc, (v) => `${(v * 100).toFixed(0)}%`],
-    ["effort gap (nats)", "Log-prob difference between effort=0.9 and effort=0.2 prompts on the same trace. Large = effort conditioning still modulates the model; ~0 = the dial is dead.", (r) => r.effortGap, (v) => v.toLocaleString("en-US", { maximumFractionDigits: 0 })],
+    ["effort gap (nats)", GLOSSARY.effortGap, (r) => r.effortGap, (v) => v.toLocaleString("en-US", { maximumFractionDigits: 0 })],
     ["Predicted empty response", "The model's own probability of ending the response immediately (end-of-message as the first token). Rising = it increasingly wants to emit nothing.", (r) => r.pSkip, (v) => `${(v * 100).toFixed(1)}%`],
     ["eval cost", "Sampling cost of this eval point, in USD.", (r) => r.cost, costLabel],
   ];
@@ -1023,14 +1024,14 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
         <thead>
           <tr>
             <th>step</th>
-            <th><Tip text="Accuracy on the frozen eval manifest at this checkpoint.">pass@1</Tip></th>
-            <th><Tip text="fraction of questions where at least one of the k samples was correct - the headroom above pass@1">{d.k ? `pass@${d.k}` : "pass@k"}</Tip></th>
+            <th><Tip text={GLOSSARY.pass1}>pass@1</Tip></th>
+            <th><Tip text={GLOSSARY.passK}>{d.k ? `pass@${d.k}` : "pass@k"}</Tip></th>
             <th><Tip text="Score change in percentage points. The range below each change is its paired 95% confidence interval.">Change vs baseline</Tip></th>
-            <th><Tip text="Questions that changed correctness vs baseline. R = right→wrong regressions, G = wrong→right gains. Noise flips are roughly symmetric; flips leaning one way are a stronger sign than an even split.">flips</Tip></th>
+            <th><Tip text={GLOSSARY.flips}>flips</Tip></th>
             <th><Tip text="Fraction of samples truncated at the max-token cap.">trunc</Tip></th>
             <th><Tip text="Average response length in tokens.">gen tok</Tip></th>
-            <th><Tip text="Mean per-token log-prob shift of the checkpoint vs base, scored on the baseline's own traces. Positive = the checkpoint assigns the baseline's traces higher probability than the baseline did (sharpened onto its own distribution); negative = it moved away from them.">div nats</Tip></th>
-            <th><Tip text="Effort-conditioning gap in nats. Large = the effort dial still works; ~0 = conditioning collapsed.">effort gap</Tip></th>
+            <th><Tip text={GLOSSARY.divNats}>div nats</Tip></th>
+            <th><Tip text={GLOSSARY.effortGap}>effort gap</Tip></th>
             <th><Tip text="Estimated sampling cost of this eval point." right>cost</Tip></th>
           </tr>
         </thead>
@@ -1055,7 +1056,7 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
                     ? <>{pp(r.delta)} pp{r.ci && <small className="study-range">95% CI: {pp(r.ci[0])} to {pp(r.ci[1])} pp</small>}</>
                     : "-"}
                 </td>
-                <td>
+                <td title={r.regressions != null ? `${r.regressions} regressed (right→wrong), ${r.gains} gained (wrong→right)` : undefined}>
                   {r.regressions != null ? `${r.regressions}R/${r.gains}G` : "-"}
                 </td>
                 <td>{r.trunc != null ? `${(r.trunc * 100).toFixed(0)}%` : "-"}</td>

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api, type Run } from "../api";
 import { runLabel } from "../runLabel";
 import SyntheticNotice from "../SyntheticNotice";
+import Tip from "../Tip";
+import { GLOSSARY } from "../glossary";
 
 export default function Runs() {
   const [runs, setRuns] = useState<Run[] | null>(null);
@@ -70,10 +72,10 @@ export default function Runs() {
               <tr>
                 <th></th>
                 <th>label</th>
-                <th>acc</th>
+                <th><Tip text={GLOSSARY.pass1}>acc</Tip></th>
                 <th>model</th>
-                <th>effort</th>
-                <th>k</th>
+                <th><Tip text={GLOSSARY.effort}>effort</Tip></th>
+                <th><Tip text={GLOSSARY.k}>k</Tip></th>
                 <th>manifest</th>
                 <th>created</th>
                 <th>run</th>
