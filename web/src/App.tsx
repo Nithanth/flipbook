@@ -1,9 +1,11 @@
-import Connect from "./screens/Connect";
-import { useEffect, useRef, useState } from "react";
-import Runs from "./screens/Runs";
-import Compare from "./screens/Compare";
-import Divergence from "./screens/Divergence";
-import Study from "./screens/Study";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+
+// one chunk per page, so the first load only pays for the page it opens
+const Study = lazy(() => import("./screens/Study"));
+const Runs = lazy(() => import("./screens/Runs"));
+const Compare = lazy(() => import("./screens/Compare"));
+const Divergence = lazy(() => import("./screens/Divergence"));
+const Connect = lazy(() => import("./screens/Connect"));
 
 const ROUTES = ["study", "evals", "compare", "divergence"] as const;
 type Route = (typeof ROUTES)[number] | "connect";
@@ -158,11 +160,13 @@ export default function App() {
         </button>
       </nav>
       <main>
+        <Suspense fallback={<p className="sub">loading…</p>}>
         {route === "connect" && <Connect />}
         {route === "evals" && <Runs />}
         {route === "compare" && <Compare />}
         {route === "divergence" && <Divergence />}
         {route === "study" && <Study />}
+        </Suspense>
       </main>
     </div>
   );
