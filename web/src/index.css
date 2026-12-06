@@ -601,4 +601,3 @@ tr.row-off td { opacity: .45; }
 .flip-btn:hover .qcell-md { color: var(--accent); }
 .side-row { margin: 10px 0 4px; padding-left: 10px; border-left: 2px solid var(--border); }
 .side-row .outputs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.side-row .qtext { display: none; }
