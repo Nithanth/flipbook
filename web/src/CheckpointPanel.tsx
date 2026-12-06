@@ -24,10 +24,18 @@ export default function CheckpointPanel({
   setOpenRow: (row: string | null) => void;
   onClose: () => void;
 }) {
-  const run = runs.find((r) => r.train_step === step);
-  const base = runs.find((r) => r.train_step == null);
+  // a checkpoint names its baseline in provenance; fall back to the study's unstepped run
+  const atStep = runs.filter((r) => r.train_step === step);
+  const named = (r?: Run) => {
+    const id = (r?.provenance as { baseline_run_id?: string } | undefined)?.baseline_run_id;
+    return id ? runs.find((x) => x.run_id === id) : undefined;
+  };
+  const fallbackBase = runs.find((r) => r.train_step == null);
+  // multi-effort studies have one run per effort at each step: stay on one effort
+  const run = atStep.find((r) => r.effort === (named(r) ?? fallbackBase)?.effort) ?? atStep[0];
+  const base = named(run) ?? fallbackBase;
   const prev = runs
-    .filter((r) => r.train_step != null && r.train_step < step)
+    .filter((r) => r.train_step != null && r.train_step < step && r.effort === run?.effort && r.run_id !== base?.run_id)
     .sort((x, y) => y.train_step! - x.train_step!)[0];
   // the first checkpoint has no previous one, so it compares against the baseline
   const other = against === "prev" ? (prev ?? base) : base;
