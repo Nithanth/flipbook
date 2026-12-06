@@ -90,7 +90,8 @@ export default function App() {
         >
           <span aria-hidden>{menuOpen ? "✕" : "☰"}</span> {route === "connect" ? "evaluate" : route}
         </button>
-        <div id="nav-links" className={menuOpen ? "nav-links open" : "nav-links"}>
+        {/* a click on the current page fires no hashchange, so close here too */}
+        <div id="nav-links" className={menuOpen ? "nav-links open" : "nav-links"} onClick={(e) => (e.target as HTMLElement).closest("a") && setMenuOpen(false)}>
         {ROUTES.map((r) => (
           <a key={r} href={`#/${r}`} className={r === route ? "active" : ""}>
             {r}
