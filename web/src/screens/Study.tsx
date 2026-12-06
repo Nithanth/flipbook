@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { api, type Run, type StudyDetail } from "../api";
 import Tip from "../Tip";
 import Rollouts from "./Rollouts";
-import SyntheticNotice from "../SyntheticNotice";
+import PageHeader from "../PageHeader";
 import { onRoute } from "../route";
 
 function hashParams(): URLSearchParams {
@@ -97,9 +97,7 @@ export default function Study() {
 
   return (
     <>
-      <header className="compare-heading"><h1>Checkpoint study</h1>
-      <SyntheticNotice runs={detail?.study === study ? detail.runs : []} />
-      </header>
+      <PageHeader title="Checkpoint study" runs={detail?.study === study ? detail.runs : []} />
       <div className="row">
         <label>
           study{" "}
