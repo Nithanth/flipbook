@@ -18,8 +18,8 @@ export default function RowPanel({
 }) {
   const [d, setD] = useState<RowDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [trace, setTrace] = useState<TokenTrace | null>(null);
-  const toks = trace && traceTokens(trace);
+  const [trace, setTrace] = useState<{ sample: number; t: TokenTrace } | null>(null);
+  const toks = trace && traceTokens(trace.t);
   // different renderers → no shared vocabulary, so per-token views are meaningless
   const tokenViews = pair.comparability?.token_views !== false;
   useEffect(() => {
@@ -31,10 +31,16 @@ export default function RowPanel({
     setTrace(null);
     let active = true;
     if (!tokenViews) return;
-    // no divergence computed for this pair → the section just stays out
+    // the scorer traces the lowest clean sample, not always 0; no divergence
+    // computed for this pair or question → the section just stays out
     api
-      .divergenceTrace(pair.run_a, pair.run_b, row, 0)
-      .then(r => { if (active) setTrace(r); })
+      .divergence(pair.run_a, pair.run_b)
+      .then((rows) => {
+        const hit = rows.find((r) => r.row_id === row);
+        if (!hit) return;
+        return api.divergenceTrace(pair.run_a, pair.run_b, row, hit.sample_idx)
+          .then((t) => { if (active) setTrace({ sample: hit.sample_idx, t }); });
+      })
       .catch(() => {});
     return () => { active = false; };
   }, [pair.run_a, pair.run_b, row, tokenViews]);
@@ -73,9 +79,9 @@ export default function RowPanel({
       {toks && (
         <div style={{ marginTop: 12 }}>
           <div className="mini-label">
-            where ckpt diverges on base's trace (sample 0)
+            where ckpt diverges on base's trace (sample {trace.sample})
           </div>
-          <Trace tokens={toks} reason={trace?.reason} mark={divPos} />
+          <Trace tokens={toks} reason={trace.t.reason} mark={divPos} />
           <div className="sub" style={{ marginTop: 6 }}>
             {toks.length.toLocaleString()} tokens · Σ{" "}
             {toks.reduce((a, t) => a + t.d, 0).toFixed(1)} nats
@@ -88,7 +94,7 @@ export default function RowPanel({
       {toks ? (
         <div className="sub">
           <a
-            href={`#/divergence?base=${pair.run_a}&ckpt=${pair.run_b}&row=${encodeURIComponent(row)}&sample=0`}
+            href={`#/divergence?base=${pair.run_a}&ckpt=${pair.run_b}&row=${encodeURIComponent(row)}&sample=${trace.sample}`}
           >
             view divergence trace →
           </a>
