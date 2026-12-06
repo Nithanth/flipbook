@@ -1,5 +1,5 @@
 import Connect from "./screens/Connect";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Runs from "./screens/Runs";
 import Compare from "./screens/Compare";
 import Divergence from "./screens/Divergence";
@@ -83,6 +83,8 @@ export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash());
   const [theme, setTheme] = useState<Theme>(initialTheme());
   const [memory, setMemory] = useState<Memory>(loadMemory);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     // screens update their params with replaceState (no event), so read the query we are leaving from oldURL
@@ -94,6 +96,7 @@ export default function App() {
         return next;
       });
       setRoute(routeFromHash());
+      setMenuOpen(false);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -104,6 +107,17 @@ export default function App() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      toggleRef.current?.focus(); // the focused link is about to be hidden
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
   const href = (r: Route) => {
     const q = memory[r];
     return q ? `#/${r}?${q}` : `#/${r}`;
@@ -113,6 +127,17 @@ export default function App() {
     <div className="app">
       <nav>
         <a className="brand" href={href("study")} onClick={(e) => route === "study" && e.preventDefault()}><Logo />flipbook</a>
+        <button
+          ref={toggleRef}
+          className="nav-toggle theme-btn"
+          aria-expanded={menuOpen}
+          aria-controls="nav-links"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <span aria-hidden>{menuOpen ? "✕" : "☰"}</span> {route === "connect" ? "evaluate" : route}
+        </button>
+        {/* a click on the current page fires no hashchange, so close here too */}
+        <div id="nav-links" className={menuOpen ? "nav-links open" : "nav-links"} onClick={(e) => (e.target as HTMLElement).closest("a") && setMenuOpen(false)}>
         {ROUTES.map((r) => (
           <a key={r} href={href(r)} className={r === route ? "active" : ""} aria-current={r === route ? "page" : undefined}
             // the current page's params change without a rerender, so a click on it would reload stale ones
@@ -121,7 +146,8 @@ export default function App() {
           </a>
         ))}
         <span className="spacer" />
-        <a href="#/connect" className="connect-link">Evaluate checkpoints</a>
+        <a href="#/connect" className={route === "connect" ? "connect-link active" : "connect-link"}>Evaluate checkpoints</a>
+        </div>
         <button
           className="theme-btn"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
