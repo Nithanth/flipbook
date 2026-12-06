@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Run } from "../api";
 import { runLabel } from "../runLabel";
-import SyntheticNotice from "../SyntheticNotice";
+import PageHeader from "../PageHeader";
 
 export default function Runs() {
   const [runs, setRuns] = useState<Run[] | null>(null);
@@ -43,8 +43,7 @@ export default function Runs() {
 
   return (
     <>
-      <h1>evals</h1>
-      <p className="page-sub">every model artifact evaluated on a manifest, grouped by study</p>
+      <PageHeader title="Evaluations" runs={runs}>Every model artifact evaluated on a manifest, grouped by study</PageHeader>
       <div className="select-bar" role="status">
         <span className="select-count">{selRuns.length}/2 selected</span>
         {selRuns.length ? (
@@ -71,7 +70,6 @@ export default function Runs() {
       </div>
       {studies.map((s) => (
         <section key={s}>
-          <SyntheticNotice runs={runs.filter((r) => (r.study ?? "ungrouped") === s)} />
           <h2>
             {s}
             {s !== "ungrouped" && (
