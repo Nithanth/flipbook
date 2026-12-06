@@ -603,6 +603,20 @@ migration helpers (rarely needed): import-evalstore, import-metrics
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except Exception as e:
+        # tinker raises this from deep inside client setup; a traceback hides the fix
+        from tinker.lib._auth_token_provider import MISSING_API_KEY_MESSAGE
+        if str(e) != MISSING_API_KEY_MESSAGE:
+            raise
+        raise SystemExit(
+            f"no Tinker API key - set TINKER_API_KEY, put it in {_TINKER_ENV}, "
+            "or run `tinker auth login`; `flipbook doctor` checks your setup"
+        ) from None
+
+
+def _main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="flipbook",
         formatter_class=argparse.RawDescriptionHelpFormatter,

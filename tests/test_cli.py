@@ -266,3 +266,18 @@ def test_import_rollouts_missing_dir_errors(tmp_path):
     with pytest.raises(SystemExit, match="no such log dir"):
         main(["import-rollouts", str(tmp_path / "nope"), "--study", "x",
               "--store", str(tmp_path)])
+
+
+def test_missing_tinker_key_prints_hint(monkeypatch, capsys):
+    import pytest
+    from tinker.lib._auth_token_provider import MISSING_API_KEY_MESSAGE
+
+    import flipbook.cli as cli
+
+    def no_key(argv):
+        raise RuntimeError(MISSING_API_KEY_MESSAGE)
+
+    monkeypatch.setattr(cli, "_main", no_key)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["eval"])
+    assert "flipbook doctor" in str(e.value)
