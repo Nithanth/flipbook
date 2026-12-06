@@ -1057,7 +1057,7 @@ def main(argv: list[str] | None = None) -> int:
         for r in sorted(store.runs(args.study),
                         key=lambda x: (x.get("study") or "", step(x))):
             label = r.get("label") or "-"
-            print(f"{r['run_id'][:12]}  {label:<12} {(r.get('study') or '-'):<12} "
+            print(f"{r['run_id'][:12]:<12}  {label:<12} {(r.get('study') or '-'):<12} "
                   f"{mnames.get(r.get('manifest_hash'), (r.get('manifest_hash') or '-')[:12]):<14} "
                   f"{r.get('effort')!s:<6} {r.get('k')!s:<3} {r.get('model_id') or ''}")
         return 0

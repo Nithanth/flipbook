@@ -25,6 +25,13 @@ export default function Divergence() {
     });
   }, []);
 
+  // a picked pair replaces the deep link, so refresh and share keep it
+  const pickPair = (v: string) => {
+    const [base, ckpt] = v.split("__");
+    setSel(v);
+    setOpen(null);
+    window.history.replaceState(null, "", `#/divergence?${new URLSearchParams({ base, ckpt })}`);
+  };
   const label = (id: string) => runLabel(runs.find((x) => x.run_id === id), id);
   // group pairs by study like compare's RunPicker; a pair belongs to its
   // checkpoint's study (the same base may back several studies)
@@ -74,7 +81,7 @@ export default function Divergence() {
         <div className="row">
           <label>
             pair{" "}
-            <select value={sel} onChange={(e) => setSel(e.target.value)}>
+            <select value={sel} onChange={(e) => pickPair(e.target.value)}>
               {studies.map((s) => (
                 <optgroup key={s} label={s}>
                   {pairs
