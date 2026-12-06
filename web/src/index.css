@@ -548,3 +548,9 @@ nav .connect-link { color: var(--accent); border: 1px solid var(--border); }
 .select-go:disabled { background: none; color: var(--muted); border-color: var(--border); cursor: not-allowed; }
 tr.row-picked td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 tr.row-off td { opacity: .45; }
+
+.disclosure { font: inherit; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: 100%; text-align: left; background: none; color: var(--text); border: 0; border-bottom: 1px solid var(--border); padding: 12px 0; margin-top: 4px; cursor: pointer; }
+.disclosure:hover .disclosure-title { color: var(--accent); }
+.disclosure-caret { width: 1em; color: var(--muted); }
+.disclosure-title { font-size: 15px; font-weight: 600; }
+.investigation-example button[aria-expanded="true"] { color: var(--accent); }
