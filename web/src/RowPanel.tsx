@@ -85,7 +85,7 @@ export default function RowPanel({
           </div>
         </div>
       )}
-      {tokenViews ? (
+      {toks ? (
         <div className="sub">
           <a
             href={`#/divergence?base=${pair.run_a}&ckpt=${pair.run_b}&row=${encodeURIComponent(row)}&sample=0`}
@@ -93,9 +93,9 @@ export default function RowPanel({
             view divergence trace →
           </a>
         </div>
-      ) : (
+      ) : !tokenViews ? (
         <div className="sub">per-token divergence unavailable: different renderers</div>
-      )}
+      ) : null}
     </div>
   );
 }
