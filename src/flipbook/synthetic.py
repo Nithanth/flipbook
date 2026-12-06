@@ -60,19 +60,21 @@ _ARC = [
 ]
 
 
-def _sample_text(ok: bool, gold: str, collapse: bool, rng: random.Random) -> tuple[str, str | None, str, int]:
-    """(text, extracted, failure_kind|null, gen_tokens)."""
+def _sample_text(
+    ok: bool, gold: str, reasoning: str, collapse: bool, rng: random.Random,
+) -> tuple[str, str | None, str | None]:
+    """(text, extracted, failure_kind). Draws keep the seeded sample sequence stable."""
     if ok:
-        return (
-            f"Let me work through this.\n\n...\n\nThe answer is {gold}.",
-            gold, None, int(1800 * rng.uniform(0.7, 1.3)),
-        )
+        rng.uniform(0.7, 1.3)
+        return f"{reasoning}\n\nThe answer is {gold}.", gold, None
     if collapse and rng.random() < 0.5:
-        return "", None, "empty", rng.randint(1, 8)
+        rng.randint(1, 8)
+        return "", None, "empty"
     wrong = str(int(gold) + rng.randint(1, 9)) if gold.isdigit() else "?"
     if collapse and rng.random() < 0.15:
-        return f"The answer is {wrong}." * 60, wrong, "truncation", 4096
-    return f"The answer is {wrong}.", wrong, "wrong_answer", rng.randint(30, 400)
+        return f"The answer is {wrong}." * 60, wrong, "truncation"
+    rng.randint(30, 400)
+    return f"The answer is {wrong}.", wrong, "wrong_answer"
 
 
 def _divergence_row(rng: random.Random, row_id: str, base_id: str, ckpt_id: str,
@@ -151,10 +153,8 @@ def seed_synthetic(store: Store, *, seed: int = 0) -> str:
             correct = sum(rng.random() < skill for _ in range(2))
             for sidx in range(2):
                 ok = sidx < correct
-                text, ext, fk, gtok = _sample_text(
-                    ok, r["gold"], collapse=step is not None, rng=rng)
-                if ok:
-                    text = f"{_REASONING[index]}\n\nThe answer is {ext}."
+                text, ext, fk = _sample_text(
+                    ok, r["gold"], _REASONING[index], collapse=step is not None, rng=rng)
                 gtok = len(demo_tokens(text))
                 samples.append({
                     "run_id": rid, "row_id": r["row_id"], "sample_idx": sidx,
