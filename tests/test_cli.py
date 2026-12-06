@@ -281,3 +281,8 @@ def test_missing_tinker_key_prints_hint(monkeypatch, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["eval"])
     assert "flipbook doctor" in str(e.value)
+    assert "tinker.env" in str(e.value)
+    # lint doesn't autoload the dotenv file, so don't point it there
+    with pytest.raises(SystemExit) as e:
+        cli.main(["lint"])
+    assert "tinker.env" not in str(e.value)
