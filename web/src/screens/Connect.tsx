@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type Manifest } from "../api";
+import PageHeader from "../PageHeader";
 
 const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
 type Mode = "Saved checkpoints" | "During training";
@@ -24,8 +25,9 @@ export default function Connect() {
   const hook = recipe === "SFT" ? "infrequent_eval" : "eval";
   return (
     <section className="connect">
-      <h1>Evaluate Tinker checkpoints</h1>
-      <p>Score SFT or RL checkpoints against a baseline on the same held-out questions.</p>
+      <PageHeader title="Evaluate Tinker checkpoints">
+        Score SFT or RL checkpoints against a baseline on the same held-out questions.
+      </PageHeader>
       <p>Already have scores? <a href="#/compare">Compare evaluated runs</a>.</p>
       <div className="row" role="group" aria-label="When to evaluate">
         {(["Saved checkpoints", "During training"] as const).map(m =>

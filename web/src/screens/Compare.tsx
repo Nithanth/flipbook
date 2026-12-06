@@ -5,7 +5,7 @@ import Tip from "../Tip";
 import Md from "../Md";
 import { firstDivPos, traceTokens, Trace } from "../Trace";
 import { runLabel } from "../runLabel";
-import SyntheticNotice from "../SyntheticNotice";
+import PageHeader from "../PageHeader";
 import { onRoute } from "../route";
 
 function hashParams(): URLSearchParams {
@@ -140,9 +140,7 @@ export default function Compare() {
 
   return (
     <>
-      <header className="compare-heading"><h1>Compare checkpoints</h1>
-      <SyntheticNotice runs={runs.filter((r) => r.run_id === a || r.run_id === b)} />
-      </header>
+      <PageHeader title="Compare checkpoints" runs={runs.filter((r) => r.run_id === a || r.run_id === b)} />
       <div className="row">
         <label>
           Evaluation{" "}
