@@ -243,12 +243,7 @@ class Store:
             return hits[0]
         if hits:
             raise LookupError(self._ambiguous(ref, hits))
-        refs = sorted(f"{r['study']}/{r['label']}" if r.get("study") and r.get("label")
-                      else r["run_id"] for r in runs)
-        more = f" ... (+{len(refs) - 8})" if len(refs) > 8 else ""
-        raise LookupError(
-            f"no run matches {ref!r}" + (f" - runs: {', '.join(refs[:8])}{more}" if refs else "")
-        )
+        raise LookupError(f"no run matches {ref!r}")
 
     def resolve_row(self, manifest_hash: str, ref: str) -> dict:
         """Address a manifest row by row_id or unique prefix (of the id or
