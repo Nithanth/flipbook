@@ -5,7 +5,7 @@ import Tip from "../Tip";
 import Md from "../Md";
 import { firstDivPos, traceTokens, Trace } from "../Trace";
 import { runLabel } from "../runLabel";
-import SyntheticNotice from "../SyntheticNotice";
+import PageHeader from "../PageHeader";
 import { onRoute } from "../route";
 
 function hashParams(): URLSearchParams {
@@ -140,9 +140,7 @@ export default function Compare() {
 
   return (
     <>
-      <header className="compare-heading"><h1>Compare checkpoints</h1>
-      <SyntheticNotice runs={runs.filter((r) => r.run_id === a || r.run_id === b)} />
-      </header>
+      <PageHeader title="Compare checkpoints" runs={runs.filter((r) => r.run_id === a || r.run_id === b)} />
       <div className="row">
         <label>
           Evaluation{" "}
@@ -283,10 +281,16 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
         <dl>{[[ag.a_only, "Regressed"], [ag.b_only, "Improved"], [ag.both_right + ag.both_wrong, "Same outcome"]].map(([value, label]) =>
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </section>}
-      <button className="hotchip" aria-expanded={investigate} onClick={() => setInvestigate(!investigate)}>
-        {investigate ? "Hide investigation" : "Investigate this regression"}
+      <button className="disclosure" aria-expanded={investigate} aria-controls="investigation" onClick={() => setInvestigate(!investigate)}>
+        <span className="disclosure-caret" aria-hidden>{investigate ? "▾" : "▸"}</span>
+        <span className="disclosure-title">Investigate this regression</span>
+        <span className="sub">failure patterns and the answers worth reading</span>
       </button>
-      {investigate && <Investigation pair={pair} inspect={inspectRow} />}
+      {investigate && (
+        <div id="investigation">
+          <Investigation pair={pair} open={open} inspect={(row) => (open === row ? setOpen(null) : inspectRow(row))} />
+        </div>
+      )}
       {open && (
         <div className="rowpanel" id="rowpanel">
           <RowPanel key={open} pair={pair} row={open} labelA={labelA} labelB={labelB} />
@@ -540,7 +544,7 @@ function Report({ pair, runs }: { pair: PairReport; runs: Run[] }) {
       )}
 
       {pair.flips.length > 0 && (
-        <details className="compare-details"><summary>Changed questions ({pair.flips.length})</summary>
+        <details className="compare-details" open><summary>Changed questions ({pair.flips.length})</summary>
           <h2>
             questions that flipped{" "}
             <button
