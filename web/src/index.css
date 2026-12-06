@@ -596,3 +596,9 @@ tr.row-off td { opacity: .45; }
 .side-links { display: flex; gap: 16px; margin-top: 18px; font-size: 13px; }
 .step-btn { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .step-btn[aria-expanded="true"] { font-weight: 600; }
+.side-panel.wide { width: min(760px, 100vw); }
+.flip-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; width: 100%; display: block; }
+.flip-btn:hover .qcell-md { color: var(--accent); }
+.side-row { margin: 10px 0 4px; padding-left: 10px; border-left: 2px solid var(--border); }
+.side-row .outputs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.side-row .qtext { display: none; }
