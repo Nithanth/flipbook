@@ -571,3 +571,28 @@ tr.row-off td { opacity: .45; }
   .nav-links .spacer { display: none; }
   .nav-links .connect-link { margin-top: 6px; text-align: center; }
 }
+
+/* Study checkpoint side panel */
+.side-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 20; width: min(460px, 100vw); overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgb(0 0 0 / .25); padding: 16px 20px 32px; }
+.side-panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.side-panel h2 { margin: 0; font-size: 20px; color: var(--text); }
+.side-panel h3 { font-size: 13px; color: var(--muted); margin: 20px 0 6px; }
+.side-panel .seg { display: flex; gap: 6px; margin: 14px 0; }
+.side-panel .seg button { font: inherit; font-size: 12.5px; background: none; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.side-panel .seg button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.side-panel .seg button:disabled { opacity: .45; cursor: default; }
+.side-score strong { display: block; font-size: 30px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.side-score i { color: var(--muted); font-style: normal; font-weight: 400; }
+.side-counts { display: flex; gap: 28px; margin: 14px 0 0; }
+.side-counts dt { font-size: 12px; color: var(--muted); }
+.side-counts dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+.side-counts .neg { color: var(--neg); }
+.side-counts .pos { color: var(--pos); }
+.side-flips { list-style: none; margin: 0; padding: 0; }
+.side-flips li { border-bottom: 1px solid var(--border); padding: 9px 0; font-size: 13.5px; }
+.side-flips .flip-kind { display: block; font-size: 11.5px; font-variant-numeric: tabular-nums; margin-bottom: 3px; }
+.side-flips li.regression .flip-kind { color: var(--neg); }
+.side-flips li.gain .flip-kind { color: var(--pos); }
+.side-links { display: flex; gap: 16px; margin-top: 18px; font-size: 13px; }
+.step-btn { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.step-btn[aria-expanded="true"] { font-weight: 600; }
