@@ -5,6 +5,12 @@ import Rollouts from "./Rollouts";
 import PageHeader from "../PageHeader";
 import { onRoute } from "../route";
 import { GLOSSARY } from "../glossary";
+import CheckpointPanel, { type Against } from "../CheckpointPanel";
+
+function stepParam(q: URLSearchParams): number | null {
+  const s = q.get("step");
+  return s != null && s !== "" && Number.isFinite(Number(s)) ? Number(s) : null;
+}
 
 function hashParams(): URLSearchParams {
   if (!onRoute("study")) return new URLSearchParams();
@@ -18,6 +24,8 @@ function writeStudyHash(name: string, push: boolean) {
   if (!onRoute("study")) return;
   const q = hashParams();
   q.delete("iter"); // iteration numbers don't carry across studies
+  q.delete("step");
+  q.delete("vs");
   q.set("name", name);
   const url = `#/study?${q}`;
   if (push) window.location.hash = url;
@@ -31,6 +39,9 @@ export default function Study() {
   const [study, setStudy] = useState(hashParams().get("name") ?? "");
   const [detail, setDetail] = useState<StudyDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // the open checkpoint panel lives in the hash (?step=&vs=) so back/refresh/share keep it
+  const [step, setStep] = useState<number | null>(() => stepParam(hashParams()));
+  const [against, setAgainst] = useState<Against>(() => (hashParams().get("vs") === "base" ? "base" : "prev"));
 
   useEffect(() => {
     Promise.all([api.studies(), api.runs()]).then(([ss, rs]) => {
@@ -52,7 +63,11 @@ export default function Study() {
   // pushed study picks land here on browser back/forward
   useEffect(() => {
     const onHash = () => {
-      if (onRoute("study")) setStudy(hashParams().get("name") ?? "");
+      if (!onRoute("study")) return;
+      const q = hashParams();
+      setStudy(q.get("name") ?? "");
+      setStep(stepParam(q));
+      setAgainst(q.get("vs") === "base" ? "base" : "prev");
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -80,17 +95,30 @@ export default function Study() {
   const [focus, setFocus] = useState<string | null>(null);
   const [touched, setTouched] = useState<Date | null>(null);
 
-  const base = detail?.runs.find(
-    (r) => r.label === "baseline" || r.label === "base" || r.train_step == null,
-  );
   const pickStudy = (name: string) => {
     setStudy(name);
     writeStudyHash(name, true);
   };
-  const go = (step: number) => {
-    const r = detail?.runs.find((x) => x.train_step === step);
-    if (base && r && r.run_id !== base.run_id)
-      window.location.hash = `#/compare?a=${base.run_id}&b=${r.run_id}`;
+  const writePanel = (s: number | null, vs: Against) => {
+    const q = hashParams();
+    if (s == null) q.delete("step");
+    else q.set("step", String(s));
+    if (s == null || vs === "prev") q.delete("vs");
+    else q.set("vs", vs);
+    window.history.replaceState(null, "", `#/study?${q}`);
+  };
+  const go = (s: number) => {
+    if (!detail?.runs.some((x) => x.train_step === s)) return;
+    setStep(s);
+    writePanel(s, against);
+  };
+  const closePanel = () => {
+    setStep(null);
+    writePanel(null, against);
+  };
+  const pickAgainst = (vs: Against) => {
+    setAgainst(vs);
+    writePanel(step, vs);
   };
 
   const models = [...new Set(detail?.runs.map((r) => r.model).filter(Boolean))];
@@ -146,7 +174,10 @@ export default function Study() {
         </>
       )}
       {detail?.study === study && detail.has_rollouts && <Rollouts key={study} study={study} />}
-      {detail && derived && derived.rows.length > 0 && <StepTable d={derived} runs={detail.runs} />}
+      {detail && derived && derived.rows.length > 0 && <StepTable d={derived} runs={detail.runs} open={step} go={go} />}
+      {detail?.study === study && step != null && (
+        <CheckpointPanel key={step} runs={detail.runs} step={step} against={against} setAgainst={pickAgainst} onClose={closePanel} />
+      )}
     </>
   );
 }
@@ -450,7 +481,7 @@ function Hero({ d, go }: { d: Derived; go: (step: number) => void }) {
             strokeWidth={1.5}
             onClick={() => go(r.step)}
           >
-            <title>{`step ${r.step} (epoch ${epochAt(r.step)}): pass1 ${(r.pass1! * 100).toFixed(1)}% - click to compare`}</title>
+            <title>{`step ${r.step} (epoch ${epochAt(r.step)}): pass1 ${(r.pass1! * 100).toFixed(1)}% - click for what changed`}</title>
           </circle>
         ))}
         {hover != null && (
@@ -938,7 +969,7 @@ function FocusChart({
           strokeWidth={1.5}
           onClick={() => go(p.x)}
         >
-          <title>{`step ${p.x} (epoch ${epochAt(p.x)}): ${fmt(p.y)} - click to compare`}</title>
+          <title>{`step ${p.x} (epoch ${epochAt(p.x)}): ${fmt(p.y)} - click for what changed`}</title>
         </circle>
       ))}
       {hov && (
@@ -1015,7 +1046,7 @@ function TinySeries({ pts, domain }: { pts: { x: number; y: number }[]; domain: 
   );
 }
 
-function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
+function StepTable({ d, runs, open, go }: { d: Derived; runs: Run[]; open: number | null; go: (step: number) => void }) {
   const base = runs.find((r) => r.label === "baseline" || r.label === "base" || r.train_step == null);
   const runFor = (step: number) => runs.find((r) => r.train_step === step);
   const evalRows = d.rows.filter((r) => r.pass1 != null);
@@ -1055,7 +1086,7 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
             return (
               <tr key={r.step}>
                 <td>
-                  {link ? <>step {r.step}<span className="row-actions">
+                  {link ? <><button className="step-btn" aria-expanded={open === r.step} onClick={() => go(r.step)}>step {r.step}</button><span className="row-actions">
                     <a href={link}>Compare</a><a href={`${link}&investigate=1`}>Investigate →</a></span></> : <>step {r.step}<span className="row-actions sub">baseline</span></>}
                 </td>
                 <td>{r.pass1 != null ? `${(r.pass1 * 100).toFixed(1)}%` : "-"}</td>
