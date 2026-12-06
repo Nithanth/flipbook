@@ -500,7 +500,13 @@ function Hero({ d, go }: { d: Derived; go: (step: number) => void }) {
           </g>
         )}
         <text x={6} y={pad} style={{ fill: "var(--accent)" }} fontSize={11}>100%</text>
+        <text x={6} y={syPass(0.5) + 4} style={{ fill: "var(--muted)" }} fontSize={11}>50%</text>
         <text x={6} y={h - pad} style={{ fill: "var(--accent)" }} fontSize={11}>0%</text>
+        {pts.length <= 12 && pts.map((r, i) => (
+          <text key={`v${r.step}`} x={sx(r.step) + (i === pts.length - 1 && i > 0 ? -9 : 9)} textAnchor={i === pts.length - 1 && i > 0 ? "end" : "start"} y={syPass(r.pass1!) + (r.pass1! > 0.85 ? 16 : -9)} fontSize={10.5} fontWeight={600} pointerEvents="none" paintOrder="stroke" strokeWidth={3} style={{ fill: "var(--accent)", stroke: "var(--surface)" }}>
+            {(r.pass1! * 100).toFixed(0)}%
+          </text>
+        ))}
         {d.trainSeries.length > 0 && !isReward && (
           <>
             <text x={w - pad + 6} y={pad} style={{ fill: "var(--accent2)" }} fontSize={11}>{lossMax.toPrecision(2)}</text>
@@ -1014,6 +1020,12 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
   const runFor = (step: number) => runs.find((r) => r.train_step === step);
   const evalRows = d.rows.filter((r) => r.pass1 != null);
   if (!evalRows.length) return null;
+  const has = (f: (r: StepRow) => unknown) => evalRows.some((r) => f(r) != null);
+  const show = {
+    passK: has((r) => r.passK), flips: has((r) => r.regressions), trunc: has((r) => r.trunc),
+    genTok: has((r) => r.genTok), div: has((r) => r.div), effortGap: has((r) => r.effortGap), cost: has((r) => r.cost),
+  };
+  const hidden = Object.entries(show).filter(([, v]) => !v).length;
   return (
     <>
       <h2>Checkpoint results</h2>
@@ -1023,14 +1035,14 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
           <tr>
             <th>step</th>
             <th><Tip text={GLOSSARY.pass1}>pass@1</Tip></th>
-            <th><Tip text={GLOSSARY.passK}>{d.k ? `pass@${d.k}` : "pass@k"}</Tip></th>
+            {show.passK && <th><Tip text={GLOSSARY.passK}>{d.k ? `pass@${d.k}` : "pass@k"}</Tip></th>}
             <th><Tip text="Score change in percentage points. The range below each change is its paired 95% confidence interval.">Change vs baseline</Tip></th>
-            <th><Tip text={GLOSSARY.flips}>flips</Tip></th>
-            <th><Tip text="Fraction of samples truncated at the max-token cap.">trunc</Tip></th>
-            <th><Tip text="Average response length in tokens.">gen tok</Tip></th>
-            <th><Tip text={GLOSSARY.divNats}>div nats</Tip></th>
-            <th><Tip text={GLOSSARY.effortGap}>effort gap</Tip></th>
-            <th><Tip text="Estimated sampling cost of this eval point." right>cost</Tip></th>
+            {show.flips && <th><Tip text={GLOSSARY.flips}>flips</Tip></th>}
+            {show.trunc && <th><Tip text="Fraction of samples truncated at the max-token cap.">trunc</Tip></th>}
+            {show.genTok && <th><Tip text="Average response length in tokens.">gen tok</Tip></th>}
+            {show.div && <th><Tip text={GLOSSARY.divNats}>div nats</Tip></th>}
+            {show.effortGap && <th><Tip text={GLOSSARY.effortGap}>effort gap</Tip></th>}
+            {show.cost && <th><Tip text="Estimated sampling cost of this eval point." right>cost</Tip></th>}
           </tr>
         </thead>
         <tbody>
@@ -1043,27 +1055,27 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
             return (
               <tr key={r.step}>
                 <td>
-                  {link ? <><a href={link}>step {r.step}</a><br />
-                    <a className="sub" href={`${link}&investigate=1`}>Investigate</a></> : `step ${r.step}`}
+                  {link ? <>step {r.step}<span className="row-actions">
+                    <a href={link}>Compare</a><a href={`${link}&investigate=1`}>Investigate →</a></span></> : <>step {r.step}<span className="row-actions sub">baseline</span></>}
                 </td>
                 <td>{r.pass1 != null ? `${(r.pass1 * 100).toFixed(1)}%` : "-"}</td>
-                <td>{r.passK != null ? `${(r.passK * 100).toFixed(1)}%` : "-"}</td>
+                {show.passK && <td>{r.passK != null ? `${(r.passK * 100).toFixed(1)}%` : "-"}</td>}
                 {/* colour only when the CI excludes zero; a delta inside the noise band is not a verdict */}
                 <td className={r.ci && r.ci[1] < 0 ? "neg" : r.ci && r.ci[0] > 0 ? "pos" : undefined}>
                   {r.delta != null
                     ? <>{pp(r.delta)} pp{r.ci && <small className="study-range">95% CI: {pp(r.ci[0])} to {pp(r.ci[1])} pp</small>}</>
                     : "-"}
                 </td>
-                <td title={r.regressions != null ? `${r.regressions} regressed (right→wrong), ${r.gains} gained (wrong→right)` : undefined}>
+                {show.flips && <td title={r.regressions != null ? `${r.regressions} regressed (right→wrong), ${r.gains} gained (wrong→right)` : undefined}>
                   {r.regressions != null ? `${r.regressions}R/${r.gains}G` : "-"}
-                </td>
-                <td>{r.trunc != null ? `${(r.trunc * 100).toFixed(0)}%` : "-"}</td>
-                <td>{r.genTok != null ? r.genTok.toFixed(0) : "-"}</td>
-                <td className={r.div != null && r.div < -50 ? "neg" : ""}>
+                </td>}
+                {show.trunc && <td>{r.trunc != null ? `${(r.trunc * 100).toFixed(0)}%` : "-"}</td>}
+                {show.genTok && <td>{r.genTok != null ? r.genTok.toFixed(0) : "-"}</td>}
+                {show.div && <td className={r.div != null && r.div < -50 ? "neg" : ""}>
                   {r.div != null ? r.div.toFixed(0) : "-"}
-                </td>
-                <td>{r.effortGap != null ? r.effortGap.toFixed(0) : "-"}</td>
-                <td>{r.cost != null ? costLabel(r.cost) : "-"}</td>
+                </td>}
+                {show.effortGap && <td>{r.effortGap != null ? r.effortGap.toFixed(0) : "-"}</td>}
+                {show.cost && <td>{r.cost != null ? costLabel(r.cost) : "-"}</td>}
               </tr>
             );
           })}
@@ -1072,7 +1084,7 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
             .map((r) => (
               <tr key={r.run_id}>
                 <td>step {r.train_step}</td>
-                <td colSpan={8} className="sub">
+                <td colSpan={9 - hidden} className="sub">
                   sampling… this eval is still running; the page refreshes every 8s
                 </td>
               </tr>
@@ -1080,7 +1092,7 @@ function StepTable({ d, runs }: { d: Derived; runs: Run[] }) {
         </tbody>
       </table>
       </div>
-      <details className="study-method"><summary>How to read the change</summary><p>Change is the checkpoint score minus the baseline score, in percentage points (pp). The 95% confidence interval comes from bootstrapping paired questions. An interval that includes zero is inconclusive. A dash means the metric was not measured.</p></details>
+      <details className="study-method"><summary>How to read the change</summary><p>Change is the checkpoint score minus the baseline score, in percentage points (pp). The 95% confidence interval comes from bootstrapping paired questions. An interval that includes zero is inconclusive. A dash means the metric was not measured{hidden > 0 && "; columns no checkpoint measured are hidden"}.</p></details>
     </>
   );
 }
