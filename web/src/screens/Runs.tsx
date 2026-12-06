@@ -36,7 +36,10 @@ export default function Runs() {
     selRuns[0].manifest_hash != null &&
     selRuns[0].manifest_hash === selRuns[1].manifest_hash;
   const toggle = (id: string) =>
-    setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id].slice(-2)));
+    setSel((s) => {
+      const live = s.filter((x) => runs.some((r) => r.run_id === x));
+      return live.includes(id) ? live.filter((x) => x !== id) : [...live, id].slice(-2);
+    });
 
   return (
     <>
