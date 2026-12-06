@@ -272,7 +272,7 @@ def test_missing_tinker_key_prints_hint(monkeypatch, capsys):
     import pytest
     from tinker.lib._auth_token_provider import MISSING_API_KEY_MESSAGE
 
-    import flipbook.cli as cli
+    from flipbook import cli
 
     def no_key(argv):
         raise RuntimeError(MISSING_API_KEY_MESSAGE)
