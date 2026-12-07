@@ -8,15 +8,16 @@ const Divergence = lazy(() => import("./screens/Divergence"));
 const Connect = lazy(() => import("./screens/Connect"));
 
 const ROUTES = ["study", "evals", "compare", "divergence"] as const;
-type Route = (typeof ROUTES)[number] | "connect";
+type NavRoute = (typeof ROUTES)[number];
+type Route = NavRoute | "connect";
 type Theme = "dark" | "light";
 
 function routeFromHash(): Route {
   return routeOf(window.location.hash);
 }
 
-// last query string seen on each route, so nav links return to the same study / pair
-type Memory = Partial<Record<Route, string>>;
+// last query string seen on each nav route, so links return to the same study / pair
+type Memory = Partial<Record<NavRoute, string>>;
 
 function routeOf(hash: string): Route {
   const r = hash.replace(/^#\/?/, "").split("?")[0];
@@ -92,11 +93,14 @@ export default function App() {
     // screens update their params with replaceState (no event), so read the query we are leaving from oldURL
     const onHash = (e: HashChangeEvent) => {
       const old = new URL(e.oldURL).hash;
-      setMemory((m) => {
-        const next = { ...m, [routeOf(old)]: rememberedQuery(old) };
-        sessionStorage.setItem("nav-memory", JSON.stringify(next));
-        return next;
-      });
+      const from = routeOf(old);
+      if (from !== "connect") {
+        setMemory((m) => {
+          const next = { ...m, [from]: rememberedQuery(old) };
+          sessionStorage.setItem("nav-memory", JSON.stringify(next));
+          return next;
+        });
+      }
       setRoute(routeFromHash());
       setMenuOpen(false);
     };
@@ -120,7 +124,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
-  const href = (r: Route) => {
+  const href = (r: NavRoute) => {
     const q = memory[r];
     return q ? `#/${r}?${q}` : `#/${r}`;
   };
