@@ -321,8 +321,6 @@ function derive(detail: StudyDetail): Derived {
   }
 
   // per-step effort gap comes from the parquet rollups keyed by run_id
-  const stepByRun = new Map<number, string>();
-  for (const r of detail.runs) if (r.train_step != null) stepByRun.set(r.train_step, r.run_id);
   const gapByStep = new Map<number, number>();
   for (const [rid, g] of Object.entries(detail.effort_gap)) {
     const st = detail.runs.find((r) => r.run_id === rid)?.train_step;
