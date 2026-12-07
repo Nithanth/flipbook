@@ -1061,7 +1061,7 @@ function TinySeries({ pts, domain }: { pts: { x: number; y: number }[]; domain: 
 function StepTable({ d, runs, open, go }: { d: Derived; runs: Run[]; open: number | null; go: (step: number) => void }) {
   const base = runs.find((r) => r.label === "baseline" || r.label === "base" || r.train_step == null);
   const runFor = (step: number) => runs.find((r) => r.train_step === step);
-  const evalRows = d.rows.filter((r) => r.pass1 != null);
+  const evalRows = d.rows.filter((r): r is StepRow & { pass1: number } => r.pass1 != null);
   if (!evalRows.length) return null;
   const has = (f: (r: StepRow) => unknown) => evalRows.some((r) => f(r) != null);
   const show = {
@@ -1101,7 +1101,7 @@ function StepTable({ d, runs, open, go }: { d: Derived; runs: Run[]; open: numbe
                   {link ? <><button className="step-btn" aria-expanded={open === r.step} onClick={() => go(r.step)}>step {r.step}</button><span className="row-actions">
                     <a href={link}>Compare</a><a href={`${link}&investigate=1`}>Investigate →</a></span></> : <>step {r.step}<span className="row-actions sub">baseline</span></>}
                 </td>
-                <td>{r.pass1 != null ? `${(r.pass1 * 100).toFixed(1)}%` : "-"}</td>
+                <td>{(r.pass1 * 100).toFixed(1)}%</td>
                 {show.passK && <td>{r.passK != null ? `${(r.passK * 100).toFixed(1)}%` : "-"}</td>}
                 {/* colour only when the CI excludes zero; a delta inside the noise band is not a verdict */}
                 <td className={r.ci && r.ci[1] < 0 ? "neg" : r.ci && r.ci[0] > 0 ? "pos" : undefined}>
