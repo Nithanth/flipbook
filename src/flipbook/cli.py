@@ -867,9 +867,8 @@ def _main(argv: list[str] | None = None) -> int:
     if args.cmd in ("eval", "demo"):
         store = _store(args)
         if args.cmd == "eval":
-            real_argv = argv if argv is not None else sys.argv[1:]
-            _merge_eval_config(args, real_argv)
-            _resolve_eval_ref(args, store, real_argv)
+            _merge_eval_config(args, argv)
+            _resolve_eval_ref(args, store, argv)
             if not args.model or not args.manifest:
                 raise SystemExit(
                     "eval needs weights and a manifest - pass a ref "
