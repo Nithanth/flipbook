@@ -216,7 +216,6 @@ interface StepRow {
   div?: number;
   pSkip?: number;
   cost?: number;
-  loss?: number;
   effortGap?: number;
 }
 
@@ -357,7 +356,6 @@ function derive(detail: StudyDetail): Derived {
     div: div.get(step),
     pSkip: pSkip.get(step),
     cost: cost.get(step),
-    loss: trainSeries.find((s) => s.step === step)?.value,
     effortGap: gapByStep.get(step),
   }));
   return { k, rows, metricKeys: Object.keys(m), trainKey, trainSeries, rlSeries, epochStarts, errorSteps };
